@@ -214,7 +214,8 @@ def collect_wind_grid():
     lat = ",".join(str(p[0]) for p in WIND_GRID)
     lon = ",".join(str(p[1]) for p in WIND_GRID)
     u = (f"https://api.open-meteo.com/v1/forecast?latitude={lat}&longitude={lon}"
-         "&hourly=wind_speed_10m,wind_direction_10m,wind_gusts_10m&timezone=Asia%2FTokyo&wind_speed_unit=ms&past_days=2&forecast_days=2")
+         "&hourly=wind_speed_10m,wind_direction_10m,wind_gusts_10m&models=jma_seamless,ecmwf_ifs025"
+         "&timezone=Asia%2FTokyo&wind_speed_unit=ms&past_days=2&forecast_days=2")
     j = None
     for i in range(3):
         try:
@@ -230,10 +231,35 @@ def collect_wind_grid():
     if isinstance(j, dict):
         j = [j]
     t = j[0]["hourly"]["time"]
+    h0 = j[0]["hourly"]
+    print("風マップの項目:", sorted(h0.keys()))
+
+    def col(h, name, model):
+        return h.get(f"{name}_{model}") or h.get(name) or []
+
+    S, D, G = [], [], []
+    for x in j:
+        h = x["hourly"]
+        sp, dr = col(h, "wind_speed_10m", "jma_seamless"), col(h, "wind_direction_10m", "jma_seamless")
+        es, eg = col(h, "wind_speed_10m", "ecmwf_ifs025"), col(h, "wind_gusts_10m", "ecmwf_ifs025")
+        gs = []
+        for k, v in enumerate(sp):
+            a = es[k] if k < len(es) else None
+            b = eg[k] if k < len(eg) else None
+            if v is None:
+                gs.append(None)
+            elif a is not None and b is not None:
+                # 同じモデルの「瞬間と平均の差」を、気象庁モデルの平均風速に足す
+                gs.append(round(v + min(max(b - a, 0.0), 12.0), 1))
+            elif b is not None:
+                gs.append(round(max(b, v), 1))
+            else:
+                gs.append(None)
+        S.append([None if v is None else round(v, 1) for v in sp])
+        D.append([None if v is None else round(v) for v in dr])
+        G.append(gs)
     out = {"at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "time": t, "p": WIND_GRID,
-           "s": [[None if v is None else round(v, 1) for v in x["hourly"]["wind_speed_10m"]] for x in j],
-           "d": [[None if v is None else round(v) for v in x["hourly"]["wind_direction_10m"]] for x in j],
-           "g": [[None if v is None else round(v, 1) for v in x["hourly"].get("wind_gusts_10m", [])] for x in j]}
+           "s": S, "d": D, "g": G}
     Path("data/wind_grid.json").write_text(json.dumps(out, separators=(",", ":")), encoding="utf-8")
     print(f"wind_grid.json を更新しました({len(j)}地点)")
 
