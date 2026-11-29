@@ -343,7 +343,7 @@ function pinsSvg(k){const G=wxGeo();let g="";
    (c?`<g transform="translate(${l?-21:21},21)"><circle r="12" fill="var(--ac)"/><g transform="rotate(${c.wind_direction_10m+180}) scale(1.2)"><path d="M0,-7 L5,4 L0,1 L-5,4Z" fill="#fff"/></g></g>`:"")+
    `<text x="${tx}" y="-4" font-size="20" font-weight="700" text-anchor="${an}" fill="var(--tx)" stroke="var(--card)" stroke-width="4" paint-order="stroke">${nm}</text>
    <text x="${tx}" y="19" font-size="17" text-anchor="${an}" fill="var(--tx)" stroke="var(--card)" stroke-width="4" paint-order="stroke">${c?`${dirN(c.wind_direction_10m)} ${c.wind_speed_10m.toFixed(1)}m/s`:""}</text>
-   ${c&&c.t!=null?`<text x="${tx}" y="41" font-size="17" font-weight="700" text-anchor="${an}" fill="${tnFill(+c.t,tnHour(i,hh.time[k]))}" stroke="var(--card)" stroke-width="4" paint-order="stroke">${(+c.t).toFixed(1)}℃${c&&c.g!=null?`<tspan font-size="15" font-weight="700" fill="${c.g>=10?"#d33":c.g>=7?"#d9822b":"var(--sub)"}"> 瞬間${c.g.toFixed(0)}</tspan>`:""}</text>`:""}</g>`});
+   ${c&&c.t!=null?`<text x="${tx}" y="41" font-size="17" font-weight="700" text-anchor="${an}" fill="${tnFill(+c.t,tnHour(i,hh.time[k]))}" stroke="var(--card)" stroke-width="4" paint-order="stroke">${Math.round(+c.t)}℃${c&&c.g!=null?`<tspan font-size="15" font-weight="700" fill="${c.g>=10?"#d33":c.g>=7?"#d9822b":"var(--sub)"}"> 瞬間${c.g.toFixed(0)}<tspan font-size="12" font-weight="400">m/s</tspan></tspan>`:""}</text>`:""}</g>`});
  return g}
 function wxLab(k){if(!wxD)return"";const t=wxD[0].hourly.time[k],td=wxD[0].current.time.slice(0,10),dd=Math.round((new Date(t.slice(0,10))-new Date(td))/864e5),n=nowIdx();
  return`${{"-2":"一昨日","-1":"昨日","0":"今日","1":"明日"}[dd]||t.slice(5,10)} ${+t.slice(11,13)}時 ${k===n?"(いま)":k<n?"(過去)":"(予報)"}`}
