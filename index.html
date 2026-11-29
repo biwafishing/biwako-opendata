@@ -242,8 +242,8 @@ let wfOn=(()=>{try{return localStorage.getItem("biwa_wf")!=="0"&&localStorage.ge
 let wgD=null,wgAt=0,wpOn=(()=>{try{return localStorage.getItem("biwa_wp")!=="0"}catch(e){return true}})();
 async function wgLoad(){if(Date.now()-wgAt<20*60e3)return;wgAt=Date.now();try{const r=await fetch("data/wind_grid.json?t="+Date.now());if(r.ok){const j=await r.json();wgD=j&&!j.error&&j.time?j:null;if(wgD&&tab==="wx"&&wfOn)wxPaint()}}catch(e){}}
 function wfBuild(k){if(!wxD){wfF=null;return}const P=[],tk=wxD[0].hourly.time[k],gi=wgD&&wgD.time?wgD.time.indexOf(tk):-1;let E=1500;
- if(gi>=0){E=400;const my=la=>Math.log(Math.tan(Math.PI/4+la*Math.PI/360));wgD.p.forEach((q,i)=>{const sp=wgD.s[i][gi],dd=wgD.d[i][gi];if(sp==null||dd==null)return;const d=dd*Math.PI/180;P.push([RNA.ax*q[1]+RNA.bx,RNA.ay*my(q[0])+RNA.by,sp,-Math.sin(d),Math.cos(d)])})}
- else WXP.forEach((p,i)=>{const hh=wxD[i]&&wxD[i].hourly;if(!hh||hh.wind_speed_10m[k]==null)return;const sp=hh.wind_speed_10m[k],d=hh.wind_direction_10m[k]*Math.PI/180;P.push([p[4],p[5],sp,-Math.sin(d),Math.cos(d)])});
+ if(gi>=0){E=400;const my=la=>Math.log(Math.tan(Math.PI/4+la*Math.PI/360));wgD.p.forEach((q,i)=>{const sp=wgD.s[i][gi],dd=wgD.d[i][gi],gu=wgD.g?wgD.g[i][gi]:null;if(sp==null||dd==null)return;const d=dd*Math.PI/180;P.push([RNA.ax*q[1]+RNA.bx,RNA.ay*my(q[0])+RNA.by,sp,-Math.sin(d),Math.cos(d),gu])})}
+ else WXP.forEach((p,i)=>{const hh=wxD[i]&&wxD[i].hourly;if(!hh||hh.wind_speed_10m[k]==null)return;const sp=hh.wind_speed_10m[k],d=hh.wind_direction_10m[k]*Math.PI/180;P.push([p[4],p[5],sp,-Math.sin(d),Math.cos(d),hh.wind_gusts_10m?hh.wind_gusts_10m[k]:null])});
  if(!P.length){wfF=null;return}const G=wxGeo(),mx=(G.W+190)*.06,my=(G.H+20)*.06,X0=-90-mx,Y0=-10-my,X1=G.W+100+mx+50,Y1=G.H+10+my,C=8,nx=Math.ceil((X1-X0)/C)+1,ny=Math.ceil((Y1-Y0)/C)+1,S=new Float32Array(nx*ny),U=new Float32Array(nx*ny),V=new Float32Array(nx*ny);
  for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){const x=X0+i*C,y=Y0+j*C;let w=0,s=0,u=0,v=0;P.forEach(q=>{const a=1/((x-q[0])**2+(y-q[1])**2+E);w+=a;s+=a*q[2];u+=a*q[3];v+=a*q[4]});const L=Math.hypot(u,v)||1,o=j*nx+i;S[o]=s/w;U[o]=u/L;V[o]=v/L}
  wfF={X0,Y0,X1,Y1,C,nx,ny,S,U,V,P,E};
@@ -254,8 +254,8 @@ function wfCol(v){const st=[[0,[70,110,200]],[2,[60,165,185]],[4,[75,175,85]],[6
 function wfSvg(){if(!wfOn||!wfF)return"";const F=wfF;return`<image href="${wfImg}" x="${F.X0}" y="${F.Y0}" width="${(F.nx-1)*F.C}" height="${(F.ny-1)*F.C}" preserveAspectRatio="none" opacity=".6" style="pointer-events:none"/>`}
 function wfAt(x,y){const F=wfF,i=Math.round((x-F.X0)/F.C),j=Math.round((y-F.Y0)/F.C);if(i<0||j<0||i>=F.nx||j>=F.ny)return null;const o=j*F.nx+i;return[F.U[o],F.V[o],F.S[o]]}
 function wfTip(e,sv){const m=sv.getScreenCTM();if(!m)return;const q=new DOMPoint(e.clientX,e.clientY).matrixTransform(m.inverse()),F=wfF;let w=0,sp=0,u=0,v=0;
- F.P.forEach(t=>{const a=1/((q.x-t[0])**2+(q.y-t[1])**2+F.E);w+=a;sp+=a*t[2];u+=a*t[3];v+=a*t[4]});sp/=w;const d=(Math.atan2(-u,v)*180/Math.PI+360)%360;
- mapTip(e,sv,`${dirN(d)} ${sp.toFixed(1)}m/s`)}
+ let gw=0,gs=0;F.P.forEach(t=>{const a=1/((q.x-t[0])**2+(q.y-t[1])**2+F.E);w+=a;sp+=a*t[2];u+=a*t[3];v+=a*t[4];if(t[5]!=null){gw+=a;gs+=a*t[5]}});sp/=w;const gu=gw?gs/gw:null;const d=(Math.atan2(-u,v)*180/Math.PI+360)%360;
+ mapTip(e,sv,`${dirN(d)} ${sp.toFixed(1)}m/s${gu!=null?`(瞬間${gu.toFixed(1)})`:""}`)}
 const MUNI={"25201":"大津市","25202":"彦根市","25203":"長浜市","25204":"近江八幡市","25206":"草津市","25207":"守山市","25208":"栗東市","25209":"甲賀市","25210":"野洲市","25211":"湖南市","25212":"高島市","25213":"東近江市","25214":"米原市","25383":"日野町","25384":"竜王町","25425":"愛荘町","25441":"豊郷町","25442":"甲良町","25443":"多賀町",
  "26101":"京都市北区","26102":"京都市上京区","26103":"京都市左京区","26104":"京都市中京区","26105":"京都市東山区","26106":"京都市下京区","26107":"京都市南区","26108":"京都市右京区","26109":"京都市伏見区","26110":"京都市山科区","26111":"京都市西京区","18202":"敦賀市"},GSIC={};
 function tapLL(e,sv){const m=sv.getScreenCTM();if(!m)return null;const q=new DOMPoint(e.clientX,e.clientY).matrixTransform(m.inverse()),lo=(q.x-RNA.bx)/RNA.ax,mm=(q.y-RNA.by)/RNA.ay;return{la:(2*Math.atan(Math.exp(mm))-Math.PI/2)*180/Math.PI,lo}}
@@ -336,14 +336,14 @@ function shoreSvg(k){if(!wxW||!wxOn)return"";const S=wxGeo().S,n=S.length;let o=
   o+=`<line x1="${a[0].toFixed(0)}" y1="${a[1].toFixed(0)}" x2="${b[0].toFixed(0)}" y2="${b[1].toFixed(0)}" stroke="${wcol(h)}" stroke-width="12" stroke-linecap="round" opacity="${Math.max(.3,Math.min(.95,h/.35)).toFixed(2)}"/>`}
  return o}
 function pinsSvg(k){const G=wxGeo();let g="";
- WXP.forEach(([nm,la,lo,sd,x,y],i)=>{const zs=wxNew&&wxSouth;if(wxNew&&(zs?y<430:(nm==="烏丸半島"||nm==="井筒")))return;const SC=wxNew?(zs?.65:1.45):1;const D=wxD&&wxD[i],hh=D&&D.hourly,c=hh&&hh.wind_speed_10m[k]!=null?{weather_code:hh.weather_code[k],wind_speed_10m:hh.wind_speed_10m[k],wind_direction_10m:hh.wind_direction_10m[k],t:hh.temperature_2m?hh.temperature_2m[k]:null}:null,l=sd==="l";
+ WXP.forEach(([nm,la,lo,sd,x,y],i)=>{const zs=wxNew&&wxSouth;if(wxNew&&(zs?y<430:(nm==="烏丸半島"||nm==="井筒")))return;const SC=wxNew?(zs?.65:1.45):1;const D=wxD&&wxD[i],hh=D&&D.hourly,c=hh&&hh.wind_speed_10m[k]!=null?{weather_code:hh.weather_code[k],wind_speed_10m:hh.wind_speed_10m[k],wind_direction_10m:hh.wind_direction_10m[k],g:hh.wind_gusts_10m?hh.wind_gusts_10m[k]:null,t:hh.temperature_2m?hh.temperature_2m[k]:null}:null,l=sd==="l";
   const tx=l?-37:37,an=l?"end":"start";
   g+=`<g class="pin" data-i="${i}" transform="translate(${x},${y}) scale(${SC})"><circle r="26" fill="var(--card)" stroke="${i===wxSel?"#d1242f":"var(--ac)"}" stroke-width="${i===wxSel?4:2}"/>
    <text y="10" font-size="30" text-anchor="middle">${c?WXE(c.weather_code):"…"}</text>`+
    (c?`<g transform="translate(${l?-21:21},21)"><circle r="12" fill="var(--ac)"/><g transform="rotate(${c.wind_direction_10m+180}) scale(1.2)"><path d="M0,-7 L5,4 L0,1 L-5,4Z" fill="#fff"/></g></g>`:"")+
    `<text x="${tx}" y="-4" font-size="20" font-weight="700" text-anchor="${an}" fill="var(--tx)" stroke="var(--card)" stroke-width="4" paint-order="stroke">${nm}</text>
    <text x="${tx}" y="19" font-size="17" text-anchor="${an}" fill="var(--tx)" stroke="var(--card)" stroke-width="4" paint-order="stroke">${c?`${dirN(c.wind_direction_10m)} ${c.wind_speed_10m.toFixed(1)}m/s`:""}</text>
-   ${c&&c.t!=null?`<text x="${tx}" y="41" font-size="17" font-weight="700" text-anchor="${an}" fill="${tnFill(+c.t,tnHour(i,hh.time[k]))}" stroke="var(--card)" stroke-width="4" paint-order="stroke">${(+c.t).toFixed(1)}℃</text>`:""}</g>`});
+   ${c&&c.t!=null?`<text x="${tx}" y="41" font-size="17" font-weight="700" text-anchor="${an}" fill="${tnFill(+c.t,tnHour(i,hh.time[k]))}" stroke="var(--card)" stroke-width="4" paint-order="stroke">${(+c.t).toFixed(1)}℃${c&&c.g!=null?`<tspan font-size="15" font-weight="700" fill="${c.g>=10?"#d33":c.g>=7?"#d9822b":"var(--sub)"}"> 瞬間${c.g.toFixed(0)}</tspan>`:""}</text>`:""}</g>`});
  return g}
 function wxLab(k){if(!wxD)return"";const t=wxD[0].hourly.time[k],td=wxD[0].current.time.slice(0,10),dd=Math.round((new Date(t.slice(0,10))-new Date(td))/864e5),n=nowIdx();
  return`${{"-2":"一昨日","-1":"昨日","0":"今日","1":"明日"}[dd]||t.slice(5,10)} ${+t.slice(11,13)}時 ${k===n?"(いま)":k<n?"(過去)":"(予報)"}`}

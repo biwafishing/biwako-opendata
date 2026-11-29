@@ -214,7 +214,7 @@ def collect_wind_grid():
     lat = ",".join(str(p[0]) for p in WIND_GRID)
     lon = ",".join(str(p[1]) for p in WIND_GRID)
     u = (f"https://api.open-meteo.com/v1/forecast?latitude={lat}&longitude={lon}"
-         "&hourly=wind_speed_10m,wind_direction_10m&timezone=Asia%2FTokyo&wind_speed_unit=ms&past_days=2&forecast_days=2")
+         "&hourly=wind_speed_10m,wind_direction_10m,wind_gusts_10m&timezone=Asia%2FTokyo&wind_speed_unit=ms&past_days=2&forecast_days=2")
     j = None
     for i in range(3):
         try:
@@ -232,7 +232,8 @@ def collect_wind_grid():
     t = j[0]["hourly"]["time"]
     out = {"at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "time": t, "p": WIND_GRID,
            "s": [[None if v is None else round(v, 1) for v in x["hourly"]["wind_speed_10m"]] for x in j],
-           "d": [[None if v is None else round(v) for v in x["hourly"]["wind_direction_10m"]] for x in j]}
+           "d": [[None if v is None else round(v) for v in x["hourly"]["wind_direction_10m"]] for x in j],
+           "g": [[None if v is None else round(v, 1) for v in x["hourly"].get("wind_gusts_10m", [])] for x in j]}
     Path("data/wind_grid.json").write_text(json.dumps(out, separators=(",", ":")), encoding="utf-8")
     print(f"wind_grid.json を更新しました({len(j)}地点)")
 
