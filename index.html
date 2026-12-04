@@ -266,6 +266,38 @@ function wfTip(e,sv){const m=sv.getScreenCTM();if(!m)return;const q=new DOMPoint
 const MUNI={"25201":"大津市","25202":"彦根市","25203":"長浜市","25204":"近江八幡市","25206":"草津市","25207":"守山市","25208":"栗東市","25209":"甲賀市","25210":"野洲市","25211":"湖南市","25212":"高島市","25213":"東近江市","25214":"米原市","25383":"日野町","25384":"竜王町","25425":"愛荘町","25441":"豊郷町","25442":"甲良町","25443":"多賀町",
  "26101":"京都市北区","26102":"京都市上京区","26103":"京都市左京区","26104":"京都市中京区","26105":"京都市東山区","26106":"京都市下京区","26107":"京都市南区","26108":"京都市右京区","26109":"京都市伏見区","26110":"京都市山科区","26111":"京都市西京区","18202":"敦賀市"},GSIC={};
 function tapLL(e,sv){const m=sv.getScreenCTM();if(!m)return null;const q=new DOMPoint(e.clientX,e.clientY).matrixTransform(m.inverse()),lo=(q.x-RNA.bx)/RNA.ax,mm=(q.y-RNA.by)/RNA.ay;return{la:(2*Math.atan(Math.exp(mm))-Math.PI/2)*180/Math.PI,lo}}
+let geo=null;
+function geoXY(la,lo){return[RNA.ax*lo+RNA.bx,RNA.ay*Math.log(Math.tan(Math.PI/4+la*Math.PI/360))+RNA.by]}
+function geoIn(la,lo){const P=wgD&&wgD.p;if(P&&P.length){const kx=Math.cos(35.2*Math.PI/180)*111.32;return P.some(q=>Math.hypot((q[1]-lo)*kx,(q[0]-la)*110.95)<=6)}return la>34.85&&la<35.62&&lo>135.75&&lo<136.4}
+function geoGo(){const el=document.getElementById("geop");if(!navigator.geolocation){geo={err:"この端末では位置情報が使えません"};geoPanel();return}
+ geo={busy:1};geoPanel();navigator.geolocation.getCurrentPosition(async p=>{const la=p.coords.latitude,lo=p.coords.longitude,g={la,lo,acc:p.coords.accuracy,at:Date.now()};
+  if(!geoIn(la,lo)){geo={err:"琵琶湖の周辺にいないため、現在地の天気は表示できません。"};geoPanel();return}geo=g;geoPanel();
+  gsiName(la,lo).then(n=>{if(geo===g){g.name=n===undefined?null:(n||"湖上");geoPanel()}});
+  try{const u=`https://api.open-meteo.com/v1/forecast?latitude=${la.toFixed(4)}&longitude=${lo.toFixed(4)}&hourly=temperature_2m,weather_code,precipitation,wind_speed_10m,wind_direction_10m,wind_gusts_10m&models=jma_seamless,ecmwf_ifs025&timezone=Asia%2FTokyo&wind_speed_unit=ms&forecast_days=2`;
+   const r=await fetch(u),j=await r.json();if(j.error)throw new Error(j.reason);const h=j.hourly,c=(n,m)=>h[`${n}_${m}`]||h[n]||[];
+   const sp=c("wind_speed_10m","jma_seamless"),es=c("wind_speed_10m","ecmwf_ifs025"),eg=c("wind_gusts_10m","ecmwf_ifs025");
+   g.h={time:h.time,t:c("temperature_2m","jma_seamless"),w:c("weather_code","jma_seamless"),p:c("precipitation","jma_seamless"),s:sp,d:c("wind_direction_10m","jma_seamless"),
+    g:sp.map((v,k)=>v==null?null:es[k]!=null&&eg[k]!=null?v+Math.max(eg[k]-es[k],0):eg[k]!=null?Math.max(eg[k],v):null)}}catch(e){g.ferr="天気の取得に失敗しました"}
+  if(geo===g)geoPanel();
+  const rv=await rnAtLL(la,lo);if(geo===g){g.rain=rv;geoPanel()}
+ },e=>{geo={err:e.code===1?"位置情報の利用が許可されていません。iPhoneの設定で、このサイト(Safari)の位置情報を許可してください。":"現在地を取得できませんでした。もう一度お試しください。"};geoPanel()},{enableHighAccuracy:false,timeout:15000,maximumAge:60000})}
+function geoPanel(){const el=document.getElementById("geop"),sv=$("#v-wx")&&$("#v-wx").querySelector("svg");let dot=sv&&sv.querySelector("#geodot");
+ if(!geo||!geo.la){if(dot)dot.remove()}
+ if(sv&&geo&&geo.la){if(!dot){dot=document.createElementNS("http://www.w3.org/2000/svg","g");dot.id="geodot";dot.style.pointerEvents="none";dot.innerHTML='<circle r="22" fill="#2b6fd6" opacity=".18"/><circle r="10" fill="#2b6fd6" stroke="#fff" stroke-width="4"/>';sv.appendChild(dot)}const[x,y]=geoXY(geo.la,geo.lo);dot.setAttribute("transform",`translate(${x},${y})`)}
+ if(!el)return;if(!geo){el.innerHTML="";return}
+ const box=b=>`<div class="card" style="margin-top:8px;padding:8px 12px"><div style="display:flex;align-items:center;gap:8px"><b style="font-size:16px;flex:1">現在地の天気</b><button id="geox" style="padding:2px 10px">閉じる</button></div>${b}</div>`;
+ if(geo.busy){el.innerHTML=box('<div class="note">現在地を確認しています…</div>')}
+ else if(geo.err){el.innerHTML=box(`<div class="note" style="font-size:14px">${geo.err}</div>`)}
+ else{const h=geo.h,pd=n=>String(n).padStart(2,"0"),nd=new Date(),nk=`${nd.getFullYear()}-${pd(nd.getMonth()+1)}-${pd(nd.getDate())}T${pd(nd.getHours())}:00`;let b=`<div style="font-size:15px;margin-top:2px">${esc(geo.name||"現在地")}</div>`;
+  if(geo.ferr)b+=`<div class="note">${geo.ferr}</div>`;
+  else if(!h)b+='<div class="note">天気を取得しています…</div>';
+  else{const k=Math.max(0,h.time.indexOf(nk)),gc=v=>v>=10?"#d33":v>=7?"#d9822b":"var(--sub)";
+   b+=`<div style="margin-top:4px;font-size:15px">${WXN(h.w[k])} <b style="font-size:22px">${h.t[k]!=null?Math.round(h.t[k]):"-"}</b>℃　${dirN(h.d[k])} <b style="font-size:22px">${h.s[k].toFixed(1)}</b>m/s${h.g[k]!=null?` <b style="color:${gc(h.g[k])}">瞬間${h.g[k].toFixed(1)}m/s</b>`:""}</div>`;
+   if(geo.rain!==undefined)b+=`<div style="font-size:14px">雨雲(気象庁): <b>${geo.rain==null?"雨なし":RNL[geo.rain]}</b></div>`;
+   let rows="";for(let i=k+1;i<=Math.min(h.time.length-1,k+6);i++)rows+=`<tr><td>${+h.time[i].slice(11,13)}時</td><td>${WXN(h.w[i])}</td><td class="n">${h.t[i]!=null?Math.round(h.t[i])+"℃":"-"}</td><td class="n">${h.p[i]!=null?h.p[i].toFixed(1)+"mm":"-"}</td><td>${dirN(h.d[i])} ${h.s[i].toFixed(1)}${h.g[i]!=null?` <span style="color:${gc(h.g[i])}">(瞬間${h.g[i].toFixed(0)})</span>`:""}</td></tr>`;
+   b+=`<table style="width:100%;margin-top:6px;font-size:13px"><tr class="note"><td>時刻</td><td>天気</td><td class="n">気温</td><td class="n">雨</td><td>風(m/s)</td></tr>${rows}</table>`}
+  b+=`<div class="note" style="margin-top:4px">位置情報はこの端末の中だけで使い、保存しません。${geo.acc>500?"(位置の精度が低めです)":""}</div>`;el.innerHTML=box(b)}
+ const x=$("#geox");if(x)x.onclick=()=>{geo=null;geoPanel()}}
 async function gsiName(la,lo){const k=la.toFixed(3)+","+lo.toFixed(3);if(k in GSIC)return GSIC[k];let n=null;
  try{const r=await fetch(`https://mreversegeocoder.gsi.go.jp/reverse-geocoder/LonLatToAddress?lat=${la.toFixed(5)}&lon=${lo.toFixed(5)}`);if(!r.ok)return undefined;const j=await r.json(),x=j&&j.results;if(x){const m=MUNI[x.muniCd]||"",t=(x.lv01Nm||"").replace(/^[\-－−ー‐―\s]+$/,"");n=t?m+t+"付近":m?m+"沖":null}}catch(e){return undefined}
  GSIC[k]=n;return n}
@@ -384,7 +416,8 @@ function wx(){
   <div class="note" style="margin:4px 0">雨量の合計: 一昨日 <b>${pr(ds.time[0])}</b> / 昨日 <b>${pr(ds.time[1])}</b> / 今日 <b>${pr(td)}</b> / 明日 <b>${pr(ds.time[3])}</b> mm</div>
   <div class="row"><button class="${wxMode==="h"?"pri":""}" id="wmh">1時間ごと(48時間前から)</button><button class="${wxMode==="d"?"pri":""}" id="wmd">日ごとの記録</button></div>
   <div class="tb">${body}</div>${tnD?TNNOTE:""}</div></div>`}
- $("#v-wx").innerHTML=`<div id="wxm" class="${sh?"op":""}"><div style="position:relative"><svg viewBox="${!wxNew?`-90 -10 ${W+190} ${H+20}`:wxSouth?`-75 ${(505-145*(H+20)*1.1/((W+190)*1.1+45)*(290/290)).toFixed(1)} 290 ${(290*(H+20)*1.1/((W+190)*1.1+45)).toFixed(1)}`:`${-90-(W+190)*.05} ${-10-(H+20)*.05} ${(W+190)*1.1+45} ${(H+20)*1.1}`}" style="background:var(--land);border-radius:12px">${g}</svg>${wfOn?`<canvas id="wfc" style="position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;border-radius:12px"></canvas>`:""}${rnLeg()}${wxNew?`<button id="wsb" class="${wxSouth?"pri":""}" style="position:absolute;right:10px;bottom:10px">${wxSouth?"全体に戻す":"南湖拡大"}</button>`:""}</div>
+ $("#v-wx").innerHTML=`<div id="wxm" class="${sh?"op":""}"><div style="position:relative"><svg viewBox="${!wxNew?`-90 -10 ${W+190} ${H+20}`:wxSouth?`-75 ${(505-145*(H+20)*1.1/((W+190)*1.1+45)*(290/290)).toFixed(1)} 290 ${(290*(H+20)*1.1/((W+190)*1.1+45)).toFixed(1)}`:`${-90-(W+190)*.05} ${-10-(H+20)*.05} ${(W+190)*1.1+45} ${(H+20)*1.1}`}" style="background:var(--land);border-radius:12px">${g}</svg>${wfOn?`<canvas id="wfc" style="position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;border-radius:12px"></canvas>`:""}${rnLeg()}${wxNew?`<button id="wgeo" class="${geo&&geo.la?"pri":""}" style="position:absolute;right:8px;bottom:46px;font-size:13px;padding:5px 9px;min-width:76px">現在地</button><button id="wsb" class="${wxSouth?"pri":""}" style="position:absolute;right:8px;bottom:8px;font-size:13px;padding:5px 9px;min-width:76px">${wxSouth?"全体に戻す":"南湖拡大"}</button>`:""}</div>
+  <div id="geop"></div>
   ${rnCtl()}
   <div class="row" style="margin-top:8px"><button id="wnow">いま</button><button id="wm">−1時間</button><input type="range" id="wsl" min="0" max="${N-1}" value="${K}" style="flex:1;min-width:120px"><button id="wp">+1時間</button></div>
   <div><b id="wlab">${wxLab(K)}</b></div>
@@ -395,7 +428,7 @@ function wx(){
  {const sv=$("#v-wx").querySelector("svg");if(sv)sv.onclick=e=>{const p=e.target.closest&&e.target.closest("g.pin");if(p){wxSel=+p.dataset.i;wx()}else if(wfOn&&wfF)wfTip(e,sv);else if(rnOn)rnTip(e,sv)}}
  {const sl=$("#wsl");if(sl){sl.oninput=e=>{wxK=+e.target.value;wxPaint()};
   $("#wnow").onclick=()=>{wxK=nowIdx();wxPaint()};$("#wm").onclick=()=>{wxK=Math.max(0,wxK-1);wxPaint()};$("#wp").onclick=()=>{wxK=Math.min(N-1,wxK+1);wxPaint()};
-  $("#wwv").onclick=()=>{wxOn=!wxOn;wx()};if($("#wsb"))$("#wsb").onclick=()=>{wxSouth=!wxSouth;try{localStorage.setItem("biwa_ws",wxSouth?"1":"0")}catch(e){}wx()};$("#wmv").onclick=()=>{wxNew=!wxNew;try{localStorage.setItem("biwa_mv",wxNew?"new":"old")}catch(e){}wx()};{wfStart();{const b=$("#wwp");if(b)b.onclick=()=>{wpOn=!wpOn;if(!wpOn)wxSel=-1;try{localStorage.setItem("biwa_wp",wpOn?"1":"0")}catch(e){}wfStop();wx()}}{const b=$("#wwf");if(b)b.onclick=()=>{wfOn=!wfOn;if(wfOn){rnStop();rnOn=false;thOn=false}try{localStorage.setItem("biwa_th",thOn?"1":"0");localStorage.setItem("biwa_wf",wfOn?"1":"0");localStorage.setItem("biwa_rn",rnOn?"1":"0")}catch(e){}wfStop();wx()}}{const b=$("#wth");if(b)b.onclick=()=>{rnStop();thOn=!thOn;if(thOn){wfOn=false;wfStop()}try{localStorage.setItem("biwa_th",thOn?"1":"0");localStorage.setItem("biwa_wf",wfOn?"1":"0")}catch(e){}if(thOn){rnAt=0;loadRn()}wx()}}rnBind();rnPt();const b=$("#wrn");if(b)b.onclick=()=>{rnStop();rnOn=!rnOn;if(rnOn){wfOn=false;wfStop()}try{localStorage.setItem("biwa_rn",rnOn?"1":"0");localStorage.setItem("biwa_wf",wfOn?"1":"0")}catch(e){}if(rnOn){rnAt=0;loadRn()}wx()}}}}
+  $("#wwv").onclick=()=>{wxOn=!wxOn;wx()};if($("#wsb"))$("#wsb").onclick=()=>{wxSouth=!wxSouth;try{localStorage.setItem("biwa_ws",wxSouth?"1":"0")}catch(e){}wx()};$("#wmv").onclick=()=>{wxNew=!wxNew;try{localStorage.setItem("biwa_mv",wxNew?"new":"old")}catch(e){}wx()};{wfStart();geoPanel();{const b=$("#wgeo");if(b)b.onclick=geoGo}{const b=$("#wwp");if(b)b.onclick=()=>{wpOn=!wpOn;if(!wpOn)wxSel=-1;try{localStorage.setItem("biwa_wp",wpOn?"1":"0")}catch(e){}wfStop();wx()}}{const b=$("#wwf");if(b)b.onclick=()=>{wfOn=!wfOn;if(wfOn){rnStop();rnOn=false;thOn=false}try{localStorage.setItem("biwa_th",thOn?"1":"0");localStorage.setItem("biwa_wf",wfOn?"1":"0");localStorage.setItem("biwa_rn",rnOn?"1":"0")}catch(e){}wfStop();wx()}}{const b=$("#wth");if(b)b.onclick=()=>{rnStop();thOn=!thOn;if(thOn){wfOn=false;wfStop()}try{localStorage.setItem("biwa_th",thOn?"1":"0");localStorage.setItem("biwa_wf",wfOn?"1":"0")}catch(e){}if(thOn){rnAt=0;loadRn()}wx()}}rnBind();rnPt();const b=$("#wrn");if(b)b.onclick=()=>{rnStop();rnOn=!rnOn;if(rnOn){wfOn=false;wfStop()}try{localStorage.setItem("biwa_rn",rnOn?"1":"0");localStorage.setItem("biwa_wf",wfOn?"1":"0")}catch(e){}if(rnOn){rnAt=0;loadRn()}wx()}}}}
  {const c=$("#wxc");if(c)c.onclick=()=>{wxSel=-1;wx()}}
  {const h=$("#wmh"),d=$("#wmd");if(h){h.onclick=()=>{wxMode="h";wx()};d.onclick=()=>{wxMode="d";wx()}}}
  {const r=$("#wxu");if(r)r.onclick=()=>{wxAt=0;loadWx()}}
