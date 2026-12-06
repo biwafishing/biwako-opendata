@@ -33,6 +33,49 @@ def clim_at(c, when):  # サイトの climAt と同じ補間
     g = min(i / 5, 72.999); k = int(g); f = g - k
     return c["m"][k] * (1 - f) + c["m"][k + 1] * f, c["s"][k] * (1 - f) + c["s"][k + 1] * f
 
+def load_lclim():
+    try:
+        src = (ROOT / "index.html").read_text(encoding="utf-8")
+        return json.loads(re.search(r"const LCLIM=(\{.*?\});", src, re.S).group(1))["r10"]["琵琶湖(平均)"]
+    except Exception as e:
+        print("lclim skipped:", e, file=sys.stderr)
+        return None
+
+def gust_fn(WXP):
+    """サイトの gustFor と同じ: 風マップ用データ(補正済みの瞬間風速)を地点の位置で内挿し、平均との差を足す"""
+    try:
+        G = json.loads((ROOT / "data/wind_grid.json").read_text(encoding="utf-8"))
+        my = lambda la: math.log(math.tan(math.pi / 4 + la * math.pi / 360))
+        # 地点の緯度経度→地図座標の対応(最小二乗)を WXP から求め、格子点を同じ座標に置く
+        def fit(v, u):
+            n = len(v); mv = sum(v) / n; mu = sum(u) / n
+            a = sum((v[i] - mv) * (u[i] - mu) for i in range(n)) / sum((v[i] - mv) ** 2 for i in range(n))
+            return a, mu - a * mv
+        ax, bx = fit([w[2] for w in WXP], [w[4] for w in WXP]); ay, by = fit([my(w[1]) for w in WXP], [w[5] for w in WXP])
+        pts = [(ax * q[1] + bx, ay * my(q[0]) + by) for q in G["p"]]
+    except Exception as e:
+        print("gust skipped:", e, file=sys.stderr)
+        return lambda *a: None
+    def f(x, y, tm, sp):
+        try:
+            ti = G["time"].index(tm[:16])
+        except ValueError:
+            return None
+        w = s_ = g_ = 0.0; gw = 0.0
+        for i, (px, py) in enumerate(pts):
+            a = 1 / ((x - px) ** 2 + (y - py) ** 2 + 400)
+            v = G["s"][i][ti]
+            if v is None:
+                continue
+            w += a; s_ += a * v
+            gv = G["g"][i][ti] if G.get("g") else None
+            if gv is not None:
+                gw += a; g_ += a * gv
+        if not w or not gw:
+            return None
+        return max(g_ / gw - s_ / w, 0) + sp
+    return f
+
 def font(size, bold=True):
     names = ["NotoSansCJK-Bold.ttc", "NotoSansCJK-Regular.ttc"] if bold else ["NotoSansCJK-Regular.ttc"]
     for n in names:
@@ -54,6 +97,11 @@ def emoji(im, ch, xy, size):
 def main():
     d = latest()
     lv = d.get(("琵琶湖(平均)", "level"))
+    fl_ = d.get(("瀬田川洗堰", "flow"))
+    LC = load_lclim()
+    lvd = None
+    if lv and LC:
+        m_, s_ = clim_at(LC, lv[0]); lvd = lv[1] - m_
     temps = [(lab, d[(p, "temp")], p) for p, lab in TEMPS if (p, "temp") in d]
     CL = load_clim()
     when = max([v[0] for v in d.values()]) if d else ""
@@ -62,7 +110,9 @@ def main():
     if temps:
         parts.append("水温 " + " ".join("%s%.1f℃" % (l, t[1]) for l, t, _p in temps))
     if lv:
-        parts.append("水位 %+.2fm" % lv[1])
+        parts.append("水位 %+.2fm" % lv[1] + ("(平年比%+.2f)" % lvd if lvd is not None else ""))
+    if fl_:
+        parts.append("瀬田川洗堰の放流量 %.0fm³/s" % fl_[1])
     title = "琵琶湖観測データ %s %s現在" % (md, hhmm)
     desc = " / ".join(parts) or "琵琶湖の水温・水位・天気を自動収集"
 
@@ -90,6 +140,7 @@ def main():
         STEPS = [(0, (96, 112, 168)), (2, (46, 160, 84)), (4, (242, 153, 74)), (6, (229, 83, 61)), (8, (164, 22, 26))]
         col = lambda v: [c for t, c in STEPS if v >= t][-1]
         fp = font(24)
+        gust = gust_fn(WXP)
         for name, lat, lon, side, x, y in WXP:
             if name not in PINS or name not in wx:
                 continue
@@ -108,13 +159,20 @@ def main():
             pr = float(wx[name].get("precip") or 0)
             l1 = "%s %.1fm/s" % (PINS[name], v)
             l2 = "(%smm)" % (("%.1f" % pr) if pr else "0")
+            gu = gust(x, y, wx[name]["time"], v)
+            if gu is None and wx[name].get("gust"):
+                gu = max(float(wx[name]["gust"]), v)
+            l3 = (" 瞬間%.0f" % gu) if gu is not None else ""
             w1 = g.textlength(l1, font=fp)
-            w2 = 36 + g.textlength(l2, font=font(22))
+            w2 = 36 + g.textlength(l2 + l3, font=font(22))
             wmax = max(w1, w2)
             left = cx + 30 if side == "r" else cx - 30 - wmax
             g.text((left, cy - 30), l1, font=fp, fill="#333")
             emoji(im, EMO(int(wx[name]["code"])), (left, cy + 2), 30)
             g.text((left + 36, cy + 4), l2, font=font(22), fill="#1e40af" if pr else "#7a6a5a")
+            if l3:
+                gc = "#d1242f" if gu >= 10 else "#c2410c" if gu >= 7 else "#7a6a5a"
+                g.text((left + 36 + g.textlength(l2, font=font(22)), cy + 4), l3, font=font(22), fill=gc)
         # 色分けの凡例(地図の下に小さく)
         fl = font(20, False); lx = 175; ly = H - 30 - 52
         g.text((lx, ly), "風", font=fl, fill="#7a4a2a"); lx += 30
@@ -129,23 +187,37 @@ def main():
     x0 = 700
     g.text((x0, 55), "琵琶湖観測データ", font=font(46), fill="#c2410c")
     g.text((x0, 118), "%s %s 現在" % (md, hhmm), font=font(30, False), fill="#7a4a2a")
-    g.text((x0, 185), "水温", font=font(30, False), fill="#7a4a2a")
-    y = 215
+    g.text((x0, 170), "水温", font=font(28, False), fill="#7a4a2a")
+    y = 196
     for lab, t, pk in temps:
         col = "#0e7490"
         if pk in CL:
             m_, s_ = clim_at(CL[pk], t[0])
             dv = t[1] - m_
             col = "#222222" if abs(dv) < s_ * 0.5 else ("#d1242f" if dv > 0 else "#1f6feb")
-        g.text((x0, y + 18), lab, font=font(32, False), fill="#7a4a2a")
-        g.text((x0 + 210, y), "%.1f" % t[1], font=font(76), fill=col)
-        g.text((x0 + 210 + g.textlength("%.1f" % t[1], font=font(76)) + 6, y + 36), "℃", font=font(36), fill=col)
-        y += 88
+        g.text((x0, y + 14), lab, font=font(30, False), fill="#7a4a2a")
+        g.text((x0 + 200, y - 4), "%.1f" % t[1], font=font(64), fill=col)
+        g.text((x0 + 200 + g.textlength("%.1f" % t[1], font=font(64)) + 6, y + 26), "℃", font=font(32), fill=col)
+        y += 72
+    y += 8
+    g.line([(x0, y), (W - 60, y)], fill="#eadfd3", width=2)
+    y += 14
     if lv:
-        g.text((x0, y + 12), "水位 %+.2f m" % lv[1], font=font(42), fill="#1e40af")
+        g.text((x0, y + 8), "水位", font=font(30, False), fill="#7a4a2a")
+        g.text((x0 + 120, y - 2), "%+.2f" % lv[1], font=font(48), fill="#1e40af")
+        if lvd is not None:
+            tx = "平年比%+.2f" % lvd
+            g.text((x0 + 120 + g.textlength("%+.2f" % lv[1], font=font(48)) + 10, y + 12), "m", font=font(28), fill="#1e40af")
+            g.text((W - 60 - g.textlength(tx, font=font(24)), y + 16), tx, font=font(24), fill="#d1242f" if lvd > 0.05 else "#1f6feb" if lvd < -0.05 else "#555")
+        y += 62
+    if fl_:
+        g.text((x0, y + 8), "放流量", font=font(30, False), fill="#7a4a2a")
+        g.text((x0 + 120, y - 2), "%.0f" % fl_[1], font=font(48), fill="#0e7490")
+        g.text((x0 + 120 + g.textlength("%.0f" % fl_[1], font=font(48)) + 8, y + 14), "m³/s(洗堰)", font=font(26, False), fill="#0e7490")
+        y += 62
     fn_ = font(20, False); nx = x0
-    for txt, c_ in (("水温は平年(直近10年)と比べて ", "#7a6a5a"), ("赤=高め ", "#d1242f"), ("青=低め", "#1f6feb")):
-        g.text((nx, y + 68), txt, font=fn_, fill=c_); nx += g.textlength(txt, font=fn_)
+    for txt, c_ in (("平年(直近10年)と比べて ", "#7a6a5a"), ("赤=高め ", "#d1242f"), ("青=低め", "#1f6feb")):
+        g.text((nx, H - 30 - 44), txt, font=fn_, fill=c_); nx += g.textlength(txt, font=fn_)
     im = im.quantize(colors=96, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
     im.save(ROOT / "share.png", optimize=True)
 
