@@ -1,0 +1,53 @@
+name: loop
+# GitHubの定時実行は混むと何時間も後回しになるため、1回の実行の中で30分ごとの収集を約5時間半くり返し、
+# 終わる前に次の実行を自分で起動する。止まったときは collect.yml(定時実行)が予備として再起動する。
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: write
+concurrency:
+  group: loop
+  cancel-in-progress: false
+jobs:
+  loop:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: 共有カード用のフォント
+        continue-on-error: true
+        run: |
+          (fc-list | grep -qi "noto sans cjk" && fc-list | grep -qi "noto color emoji") || (sudo apt-get update -qq && sudo apt-get install -y -qq fonts-noto-cjk fonts-noto-color-emoji)
+          pip install -q pillow
+      - name: 30分ごとに収集(約5時間半)
+        run: |
+          git config user.name "github-actions"
+          git config user.email "actions@users.noreply.github.com"
+          end=$((SECONDS + 330*60))
+          while :; do
+            git pull -q --rebase || { git rebase --abort; git fetch -q && git reset -q --hard origin/main; }
+            echo "== $(date -u +%FT%TZ) 収集"
+            python collect.py || echo "collect.py failed"
+            python tools/make_share.py || echo "make_share failed"
+            python tools/make_pages.py || echo "make_pages failed"
+            git add data share.html share.png suion suii houryu sitemap.xml
+            if ! git diff --cached --quiet; then
+              git commit -q -m "update data"
+              for i in 1 2 3; do git push -q && break; git pull -q --rebase || { git rebase --abort; git fetch -q && git reset -q --hard origin/main; break; }; done
+            fi
+            # 次の :10 か :40 まで待つ(風マップは :10 の回で集める)
+            m=$((10#$(date -u +%M))); s=$((10#$(date -u +%S)))
+            if [ $m -lt 10 ]; then w=$((10-m)); elif [ $m -lt 40 ]; then w=$((40-m)); else w=$((70-m)); fi
+            w=$((w*60 - s))
+            [ $((SECONDS + w + 120)) -gt $end ] && break
+            sleep $w
+          done
+      - name: 次の実行を起動
+        if: success() || failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run loop.yml --ref main -R ${{ github.repository }}
