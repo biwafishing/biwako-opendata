@@ -466,6 +466,7 @@ function wx(){
  {const c=$("#wxc");if(c)c.onclick=()=>{wxSel=-1;wx()}}
  {const h=$("#wmh"),d=$("#wmd");if(h){h.onclick=()=>{wxMode="h";wx()};d.onclick=()=>{wxMode="d";wx()}}}
  {const r=$("#wxu");if(r)r.onclick=()=>{wxAt=0;loadWx()}}
+ {const c=$("#wxcn"),f=$(".sheet .sc");if(c&&f){/* 今の時刻を、見える範囲の真ん中より少し上(4割の位置)に */const d=c.getBoundingClientRect().top-f.getBoundingClientRect().top;f.scrollTop=Math.max(0,f.scrollTop+d-f.clientHeight*0.4)}}
  {const c=$("#wxcn"),f=$(".tb");if(c&&f)f.scrollTop=Math.max(0,c.offsetTop-f.clientHeight/3)}
  if(wxSel>=0){const e=$("#v-wx").querySelectorAll("g.pin")[wxSel];if(e&&e.getBoundingClientRect){const b=e.getBoundingClientRect().bottom,lim=innerHeight*.42;if(b>lim)scrollBy(0,b-lim+10)}}
 }
