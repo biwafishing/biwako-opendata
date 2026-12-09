@@ -92,7 +92,9 @@ def page(path, title, desc, body, when):
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="{BASE}apple-touch-icon.png">
 <script type="application/ld+json">{ld}</script>
-<style>{CSS}</style></head><body><main>
+<style>{CSS}</style>
+<script async src="https://gc.zgo.at/count.js" data-goatcounter="https://biwafishing.goatcounter.com/count"></script>
+</head><body><main>
 <p class="sub"><a href="{BASE}">琵琶湖観測データ</a> &gt; {e(title)}</p>
 {body}
 <p style="margin:24px 0"><a class="btn" href="{BASE}">地図とグラフで見る(琵琶湖観測データ)</a></p>
