@@ -367,11 +367,11 @@ function rnHourHtml(h){if(!h||!h.time)return"";const pd=n=>String(n).padStart(2,
  const tot=X.reduce((a,x)=>a+(x.p||0),0);if(tot<0.05)return'<div style="margin-top:8px;font-size:14px">この先12時間は<b>雨なしの予報</b></div>';const ym=Math.max(2,...X.map(x=>x.p||0)),col=v=>v>=10?"#d1242f":v>=5?"#0041ff":v>=1?"#218cff":"#a0d2ff";
  const bars=X.map(x=>`<div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:64px"><div style="font-size:9px;color:var(--sub)">${x.p>=0.5?x.p.toFixed(x.p<10?1:0):""}</div><div style="width:70%;height:${x.p>0?Math.max(2,x.p/ym*44):0}px;background:${col(x.p||0)};border-radius:2px 2px 0 0"></div><div style="font-size:10px;color:var(--sub);border-top:1px solid var(--ln);width:100%;text-align:center">${x.h}時</div></div>`).join("");
  return`<div style="margin-top:8px"><div class="note">この先12時間の雨量(1時間ごとの予報) 合計 <b>${tot.toFixed(1)}mm</b></div><div style="display:flex;gap:1px">${bars}</div></div>`}
-async function rnSelGo(la,lo,x,y){const sel={la,lo,x,y,name:null};rnSelP=sel;rnPanel();showCard("rnp");
+async function rnSelGo(la,lo,x,y){const sel={la,lo,x,y,name:null};rnSelP=sel;rnPanel();showCard("rnfp");
  gsiName(la,lo).then(n=>{if(rnSelP!==sel)return;sel.name=n===undefined?null:(n||"湖上");rnPanel()});
  rnSeq(la,lo).then(q=>{if(rnSelP!==sel)return;sel.seq=q;sel.seqK=rnC&&rnC.n1[0]&&rnC.n1[0].validtime;rnPanel()});
- try{const r=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${la.toFixed(4)}&longitude=${lo.toFixed(4)}&hourly=precipitation&models=jma_seamless&timezone=Asia%2FTokyo&forecast_days=2`),j=await r.json();if(j.error)throw 0;if(rnSelP===sel){sel.h={time:j.hourly.time,p:j.hourly.precipitation};rnPanel();showCard("rnp")}}catch(e){if(rnSelP===sel){sel.ferr=1;rnPanel()}}}
-function rnPanel(){const el=document.getElementById("rnp"),sv=$("#v-wx")&&$("#v-wx").querySelector("svg");if(!sv)return;let dot=sv.querySelector("#rnsel");
+ try{const r=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${la.toFixed(4)}&longitude=${lo.toFixed(4)}&hourly=precipitation&models=jma_seamless&timezone=Asia%2FTokyo&forecast_days=2`),j=await r.json();if(j.error)throw 0;if(rnSelP===sel){sel.h={time:j.hourly.time,p:j.hourly.precipitation};rnPanel();showCard("rnfp")}}catch(e){if(rnSelP===sel){sel.ferr=1;rnPanel()}}}
+function rnPanel(){const el=document.getElementById("rnfp"),sv=$("#v-wx")&&$("#v-wx").querySelector("svg");if(!sv)return;let dot=sv.querySelector("#rnsel");
  if(!rnOn||!rnSelP){if(dot)dot.remove();if(el)el.innerHTML="";return}
  if(!dot){dot=document.createElementNS("http://www.w3.org/2000/svg","circle");dot.id="rnsel";dot.setAttribute("r","9");dot.setAttribute("fill","#fff");dot.setAttribute("stroke","#222");dot.setAttribute("stroke-width","4");dot.style.pointerEvents="none";sv.appendChild(dot)}
  dot.setAttribute("cx",rnSelP.x);dot.setAttribute("cy",rnSelP.y);if(!el)return;const S=rnSelP;
@@ -489,7 +489,7 @@ function wx(){
   <div class="row"><button class="${wxMode==="h"?"pri":""}" id="wmh">1時間ごと(48時間前から)</button><button class="${wxMode==="d"?"pri":""}" id="wmd">日ごとの記録</button></div>
   <div class="tb">${body}</div>${tnD?TNNOTE:""}</div></div>`}
  $("#v-wx").innerHTML=`<div id="wxm" class="${sh?"op":""}"><div style="position:relative"><svg viewBox="${!wxNew?`-90 -10 ${W+190} ${H+20}`:wxSouth?`-75 ${(505-145*(H+20)*1.1/((W+190)*1.1+45)*(290/290)).toFixed(1)} 290 ${(290*(H+20)*1.1/((W+190)*1.1+45)).toFixed(1)}`:`${-90-(W+190)*.05} ${-10-(H+20)*.05} ${(W+190)*1.1+45} ${(H+20)*1.1}`}" style="background:var(--land);border-radius:12px">${g}</svg>${wfOn?`<canvas id="wfc" style="position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;border-radius:12px"></canvas>`:""}${rnLeg()}${wxNew?`<button id="wgeo" class="${geo&&geo.la?"pri":""}" style="position:absolute;right:8px;bottom:46px;font-size:13px;padding:5px 9px;min-width:76px">現在地</button><button id="wsb" class="${wxSouth?"pri":""}" style="position:absolute;right:8px;bottom:8px;font-size:13px;padding:5px 9px;min-width:76px">${wxSouth?"全体に戻す":"南湖拡大"}</button>`:""}</div>
-  <div id="geop"></div>${wfOn?'<div id="wfp"></div>':""}${rnOn?'<div id="rnp"></div>':""}
+  <div id="geop"></div>${wfOn?'<div id="wfp"></div>':""}${rnOn?'<div id="rnfp"></div>':""}
   ${rnCtl()}
   <div class="row" style="margin-top:8px"><button id="wnow">いま</button><button id="wm">−1時間</button><input type="range" id="wsl" min="0" max="${N-1}" value="${K}" style="flex:1;min-width:120px"><button id="wp">+1時間</button></div>
   <div><b id="wlab">${wxLab(K)}</b></div>
