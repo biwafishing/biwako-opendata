@@ -113,7 +113,7 @@ def collect_forecast_cache():
              "&hourly=weather_code,precipitation,wind_speed_10m,wind_direction_10m,wind_gusts_10m,temperature_2m"
              "&daily=precipitation_sum,weather_code,wind_speed_10m_max,temperature_2m_max,temperature_2m_min"
              "&timezone=Asia%2FTokyo&wind_speed_unit=ms&past_days=2&forecast_days=2")
-    fc_q = "&daily=weather_code&timezone=Asia%2FTokyo&forecast_days=14"
+    fc_q = "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,wind_speed_10m_max&wind_speed_unit=ms&timezone=Asia%2FTokyo&forecast_days=14"
     def tryget(u):
         for i in range(5):  # 一時的な通信失敗に備えて数回やり直す
             try:

@@ -76,6 +76,7 @@ tr.hl td{background:var(--hl);font-weight:600}
 .lbl{color:var(--sub);font-size:12px}
 textarea{width:100%;font:inherit;color:var(--tx);background:var(--card);border:1px solid var(--ln);border-radius:8px;padding:8px;margin:8px 0}
 .tiles2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}.sum{background:#eef5ff;border-radius:10px;padding:10px 12px;margin-top:10px;font-size:14px;line-height:1.7}@media(prefers-color-scheme:dark){.sum{background:#1e2a3a}}.tile{background:var(--sml);border-radius:10px;padding:8px 10px}.tl1{font-size:13px;color:var(--sub)}.tv{margin:2px 0}.tv b{font-size:28px;line-height:1.15}.tu{font-size:13px;color:var(--sub);margin-left:2px}.tl2{font-size:12px;color:var(--sub)}
+.clist{width:100%;border-collapse:collapse}.clist td,.clist th{padding:8px 4px;border-bottom:1px solid var(--ln)}.clist tr.cn{background:var(--mid)}.clist tr.sel{outline:2px solid #d1242f}
 </style>
 </head>
 <body>
@@ -198,7 +199,7 @@ async function loadWxHist2(){for(const u of WD_URLS){try{const r=await fetch(u+"
   wxHist=o;return}catch(e){}}
  if(!wxHist)wxHist={}}
 const wxNeed=()=>!wxD&&!wxBusy&&Date.now()-wxTry>60e3;
-const WXFU="https://api.open-meteo.com/v1/forecast?latitude="+WXP.map(p=>p[1]).join(",")+"&longitude="+WXP.map(p=>p[2]).join(",")+"&daily=weather_code&timezone=Asia%2FTokyo&forecast_days=14";
+const WXFU="https://api.open-meteo.com/v1/forecast?latitude="+WXP.map(p=>p[1]).join(",")+"&longitude="+WXP.map(p=>p[2]).join(",")+"&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,wind_speed_10m_max&wind_speed_unit=ms&timezone=Asia%2FTokyo&forecast_days=14";
 let tnD=null,tnTry=0,tnR={};
 function loadTn(){if(tnD||Date.now()-tnTry<60e3)return;tnTry=Date.now();fetch("data/temp_normals.json").then(r=>r.ok?r.json():null).then(j=>{if(j&&j.refs){tnD=j;tnR={};if(tab==="wx")wx()}}).catch(()=>{})}
 function tnRef(i){if(tnR[i]!=null)return tnR[i];const p=WXP[i];let b=0,bd=1e9;tnD.refs.forEach((r,k)=>{const q=Math.hypot(r.lat-p[1],(r.lon-p[2])*0.82);if(q<bd){bd=q;b=k}});return tnR[i]=b}
@@ -211,9 +212,9 @@ const TNNOTE='<div class="note" style="margin:6px 0 0">気温の色: 直近15年
 let wxC=null;
 let wxStale=null;async function wxCache(){if(wxC&&Date.now()-wxC.t<5*60e3)return wxC.d;try{const r=await fetch("data/weather_now.json?t="+Date.now());if(r.ok){const c=await r.json();if(c&&c.now&&!c.now.error&&c.fc&&!c.fc.error){const a=Date.now()-Date.parse(c.at);if(a<90*60e3){wxC={t:Date.now(),d:c};return c}if(a<12*3600e3)wxStale=c}}}catch(e){}return null}
 async function loadWxF(){wxFTry=Date.now();try{const C=await wxCache();let j;if(C)j=C.fc;else{try{const r=await fetch(WXFU,{signal:AbortSignal.timeout(8000)});if(!r.ok)throw new Error(r.status);j=await r.json()}catch(e){if(wxStale)j=wxStale.fc;else throw e}}const a=Array.isArray(j)?j:[j],o={};
-  WXP.forEach((p,i)=>{const d=a[i]&&a[i].daily;if(!d)return;o[p[0]]={};d.time.forEach((t,k)=>{if(d.weather_code[k]!=null)o[p[0]][t]=d.weather_code[k]})});wxF=o;if(tab==="cal")cal()}catch(e){}}
+  WXP.forEach((p,i)=>{const d=a[i]&&a[i].daily;if(!d)return;o[p[0]]={};const g=(a,k)=>a&&a[k]!=null?a[k]:null;d.time.forEach((t,k)=>{if(d.weather_code[k]!=null)o[p[0]][t]={c:d.weather_code[k],mx:g(d.temperature_2m_max,k),mn:g(d.temperature_2m_min,k),pp:g(d.precipitation_probability_max,k),ps:g(d.precipitation_sum,k),wm:g(d.wind_speed_10m_max,k)}})});wxF=o;if(tab==="cal")cal()}catch(e){}}
 function dayCode(p,d){const i=WXP.findIndex(x=>x[0]===p),D=wxD&&i>=0?wxD[i]:null;if(D){const k=D.daily.time.indexOf(d);if(k>=0&&D.daily.weather_code[k]!=null)return D.daily.weather_code[k]}
- if(wxF&&wxF[p]&&wxF[p][d]!=null&&d>=nowStr().slice(0,10))return wxF[p][d];const h=wxHist&&wxHist[p]&&wxHist[p][d];return h&&h.code!=null?h.code:null}
+ if(wxF&&wxF[p]&&wxF[p][d]!=null&&d>=nowStr().slice(0,10))return wxF[p][d].c;const h=wxHist&&wxHist[p]&&wxHist[p][d];return h&&h.code!=null?h.code:null}
 async function loadWx(){if(wxBusy)return;wxBusy=true;wxTry=Date.now();loadWxHist2().then(()=>{if(tab==="wx"&&wxSel>=0)wx();else if(tab==="trip")trip();else if(tab==="nt")notice();else if(tab==="cal")cal()});
  try{const C=await wxCache();let j;if(C)j=C.now;else{try{const r=await fetch(WXU,{signal:AbortSignal.timeout(8000)});if(!r.ok)throw new Error(r.status);j=await r.json()}catch(e){if(wxStale)j=wxStale.now;else throw e}}if(!j||j.error)throw new Error((j&&j.reason)||"データなし");wxD=Array.isArray(j)?j:[j];wxW=null;wxAt=Date.now();wxErr=""}
  catch(e){wxErr="天気を読み込めませんでした("+e.message+")"}
@@ -603,14 +604,20 @@ function now(){
  $("#v-now").innerHTML=h;
  const b=$("#bs");if(b){b.value=view.base;b.onchange=e=>{view.base=e.target.value;saveView();now()}}
 }
-let calSel=null,calPl="彦根",calPick=false;
+let calSel=null,calPl="彦根",calPick=false,calV=(()=>{try{return localStorage.getItem("biwa_cv")||"m"}catch(e){return"m"}})();
+/* カレンダー用の日ごとの予報(最高・最低気温、降水確率)。今日から先は予報、過去は記録 */
+function dayFc(p,d){const f=wxF&&wxF[p]&&wxF[p][d];if(f&&d>=nowStr().slice(0,10))return f;const h=wxHist&&wxHist[p]&&wxHist[p][d];return h?{c:h.code,mx:h.tmax,mn:h.tmin,pp:null,ps:h.precip,wm:h.wmax,past:true}:null}
 function cal(){
  const y=cur.getFullYear(),m=cur.getMonth(),n=new Date(y,m+1,0).getDate(),f=new Date(y,m,1).getDay(),t=new Date();
- let h=`<div class="card"><div class="row"><button id="pv">←</button><b id="ch" style="flex:1;text-align:center;cursor:pointer;padding:6px 0">${y}年${m+1}月 ▾</b><button id="nx">→</button></div>`;
+ let h=`<div class="card"><div class="row" style="margin-bottom:6px"><button id="cvm" class="${calV==="m"?"pri":""}" style="flex:1">カレンダー</button><button id="cvl" class="${calV==="l"?"pri":""}" style="flex:1">2週間予報</button></div>`;
+ if(calV==="l"){h+=calList();$("#v-cal").innerHTML=h+(calSel?'<div id="cdet"></div>':"");calBindV();
+  $("#cpl").onchange=e=>{calPl=e.target.value;cal()};if(wxNeed())loadWx();if(!wxF&&Date.now()-wxFTry>60e3)loadWxF();
+  $("#v-cal").querySelectorAll("[data-d]").forEach(e=>e.onclick=()=>{calSel=calSel===e.dataset.d?null:e.dataset.d;cal();showCard("cdet")});if(calSel)calFcDetail(calSel);return}
+ h+=`<div class="row"><button id="pv">←</button><b id="ch" style="flex:1;text-align:center;cursor:pointer;padding:6px 0">${y}年${m+1}月 ▾</b><button id="nx">→</button></div>`;
  if(calPick)h+=`<div class="row"><select id="cy">${Array.from({length:46},(_,i)=>1995+i).map(v=>`<option value="${v}"${v===y?" selected":""}>${v}年</option>`).join("")}</select><select id="cmn">${Array.from({length:12},(_,i)=>`<option value="${i}"${i===m?" selected":""}>${i+1}月</option>`).join("")}</select><button id="ct">今月</button></div>`;
  h+=`<div class="row"><label style="flex:1">天気マークの地点<select id="cpl">${WXP.map(p=>`<option value="${esc(p[0])}"${p[0]===calPl?" selected":""}>${esc(p[0])}</option>`).join("")}</select></label></div><div class="cal">`+"日月火水木金土".split("").map(c=>`<div class="h">${c}</div>`).join("")+"<div></div>".repeat(f);
  for(let d=1;d<=n;d++){const a=age(y,m,d),sh=shio(a),ds=`${y}-${pad(m+1)}-${pad(d)}`,wc=dayCode(calPl,ds),td=t.getFullYear()===y&&t.getMonth()===m&&t.getDate()===d,tr=tripOn(ds).length>0;
-  h+=`<div class="d ${sh} ${td?"t":""}${calSel===ds?" sel":""}" data-d="${ds}" style="cursor:pointer"><b>${d}</b> ${moon(a)}${tr?" 🎣":""}<span>${sh}</span><span style="font-size:16px;color:var(--tx)">${wc!=null?WXE(wc):""}${wc>=45&&wc<=48?'<span style="font-size:10px;margin-left:1px">霧</span>':""}</span></div>`}
+  h+=`<div class="d ${sh} ${td?"t":""}${calSel===ds?" sel":""}" data-d="${ds}" style="cursor:pointer"><div style="white-space:nowrap;overflow:hidden;height:18px"><b>${d}</b><span style="display:inline;font-size:11px;margin-left:2px;color:var(--tx)">${moon(a)}${tr?"🎣":""}</span></div><span>${sh}</span><span style="font-size:16px;color:var(--tx);height:22px;line-height:22px;white-space:nowrap;overflow:hidden">${wc!=null?WXE(wc):""}${wc>=45&&wc<=48?'<span style="display:inline;font-size:10px;margin-left:1px">霧</span>':""}</span>${(()=>{const q=ds>=nowStr().slice(0,10)?dayFc(calPl,ds):null;return`<span style="font-size:10px;white-space:nowrap;letter-spacing:-.02em;height:15px">${q&&q.mx!=null?`<span style="display:inline;font-size:11px;color:#d1242f">${Math.round(q.mx)}</span>/<span style="display:inline;font-size:11px;color:#1f6feb">${Math.round(q.mn)}</span>`:""}</span>`})()}</div>`}
  h+=`</div><p class="note">潮名は月齢から計算した目安です。公開されている潮名と1日ずれる場合があります。日付をタップすると、その日のデータが見られます。天気のマークは、過去は記録、今日から先は予報です。</p></div>`;
  if(calSel)h+=`<div id="cdet"></div>`;
  $("#v-cal").innerHTML=h;
@@ -620,8 +627,24 @@ function cal(){
  if(wxNeed())loadWx();if(!wxF&&Date.now()-wxFTry>60e3)loadWxF();
  if(calPick){$("#cy").onchange=e=>{cur=new Date(+e.target.value,m,1);cal()};$("#cmn").onchange=e=>{cur=new Date(y,+e.target.value,1);cal()};$("#ct").onclick=()=>{cur=new Date();calPick=false;cal()}}
  $("#v-cal").querySelectorAll(".d[data-d]").forEach(e=>e.onclick=()=>{calSel=e.dataset.d;calPick=false;cal();const x=$("#cdet");if(x&&x.scrollIntoView)x.scrollIntoView({behavior:"smooth",block:"start"})});
- if(calSel)calDetail(calSel);
-}
+ if(calSel)calDetail(calSel);calBindV();
+}/* 2週間予報: タップした日の、全地点の予報 */
+function calFcDetail(ds){const x=$("#cdet");if(!x)return;const d=new Date(ds+"T00:00"),WD="日月火水木金土";
+ const rows=WXP.map(p=>{const q=dayFc(p[0],ds);if(!q)return"";return`<tr${p[0]===calPl?' class="cn"':""}><td>${esc(p[0])}</td><td style="text-align:center;font-size:18px">${q.c!=null?WXE(q.c):"–"}</td><td class="n" style="color:#d1242f">${q.mx!=null?Math.round(q.mx)+"°":"–"}</td><td class="n" style="color:#1f6feb">${q.mn!=null?Math.round(q.mn)+"°":"–"}</td><td class="n">${q.pp!=null?q.pp+"%":"–"}</td><td class="n">${q.ps!=null?q.ps.toFixed(1):"–"}</td><td class="n" style="${q.wm!=null&&q.wm>=5?`color:${q.wm>=8?"#d1242f":"#c2410c"};font-weight:700`:""}">${q.wm!=null?q.wm.toFixed(1):"–"}</td></tr>`}).join("");
+ x.innerHTML=`<div class="card"><div class="row"><b style="flex:1;font-size:17px">${d.getMonth()+1}/${d.getDate()}(${WD[d.getDay()]})の各地の予報</b><button id="cdc">閉じる</button></div>
+ <table class="clist" style="font-size:14px"><tr><th>地点</th><th></th><th class="n">最高</th><th class="n">最低</th><th class="n">降水</th><th class="n">雨量</th><th class="n">風</th></tr>${rows}</table>
+ <p class="note">雨量は1日の合計(mm)、風は1日の最大風速(平均風速、m/s)です。</p></div>`;
+ $("#cdc").onclick=()=>{calSel=null;cal()}}
+function calBindV(){$("#cvm").onclick=()=>{calV="m";try{localStorage.setItem("biwa_cv","m")}catch(e){}cal()};$("#cvl").onclick=()=>{calV="l";try{localStorage.setItem("biwa_cv","l")}catch(e){}cal()}}
+function calList(){const t0=new Date();t0.setHours(0,0,0,0);const WD="日月火水木金土";let rows="";
+ for(let k=0;k<14;k++){const d=new Date(t0.getTime()+k*864e5),y=d.getFullYear(),m=d.getMonth(),dd=d.getDate(),ds=`${y}-${pad(m+1)}-${pad(dd)}`,a=age(y,m,dd),sh=shio(a),q=dayFc(calPl,ds),w=d.getDay(),wc=w===0?"#d1242f":w===6?"#1f6feb":"var(--tx)",tr=tripOn(ds).length>0;
+  rows+=`<tr data-d="${ds}" class="${k===0?"cn":""}${calSel===ds?" sel":""}" style="cursor:pointer"><td style="white-space:nowrap"><b style="font-size:16px">${dd}</b> <span style="color:${wc}">(${WD[w]})</span>${k===0?' <span class="note">今日</span>':""}</td>
+   <td style="font-size:22px;text-align:center">${q&&q.c!=null?WXE(q.c):"–"}</td>
+   <td class="n" style="color:#d1242f;font-size:16px">${q&&q.mx!=null?Math.round(q.mx)+"°":"–"}</td><td class="n" style="color:#1f6feb;font-size:16px">${q&&q.mn!=null?Math.round(q.mn)+"°":"–"}</td>
+   <td class="n">${q&&q.pp!=null?q.pp+"%":"–"}</td><td class="n" style="${q&&q.wm!=null?`color:${q.wm>=8?"#d1242f":q.wm>=5?"#c2410c":"var(--tx)"};font-weight:${q.wm>=5?700:400}`:""}">${q&&q.wm!=null?q.wm.toFixed(1):"–"}</td><td style="font-size:12px;color:var(--sub);white-space:nowrap">${moon(a)} ${sh}${tr?' <b style="color:var(--ac)">釣行</b>':""}</td></tr>`}
+ return`<div class="row"><label style="flex:1">予報の地点<select id="cpl">${WXP.map(p=>`<option value="${esc(p[0])}"${p[0]===calPl?" selected":""}>${esc(p[0])}</option>`).join("")}</select></label></div>
+ <table class="clist"><tr><th>日付</th><th></th><th class="n">最高</th><th class="n">最低</th><th class="n">降水</th><th class="n">風</th><th>潮</th></tr>${rows}</table>
+ <p class="note">${wxF?"予報: Open-Meteo(14日先まで)。降水は1日の降水確率の最大、風は1日の最大風速(平均風速、m/s)です。日付をタップすると、その日のデータが見られます。":"予報を読み込み中…"}</p></div>`}
 function calDetail(d){
  const el=$("#cdet");if(!el)return;
  if(wxNeed())loadWx();loadWxHr(+d.slice(0,4));
