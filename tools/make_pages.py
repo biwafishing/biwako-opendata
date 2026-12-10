@@ -150,12 +150,12 @@ def level_page(R):
     if c:
         m_, sd = clim_at(c, t); dv = v - m_
     ds = daily(s, 14)
-    others = "".join(f"<tr><td>{e(p)}</td><td>{R[(p, 'level')][-1][1]:+.2f}m</td></tr>" for p in ("雄琴沖", "鳥居川") if (p, "level") in R)
-    desc = "琵琶湖の今日の水位は%+.2fm(%s)%s。直近14日の推移と平年との比較。30分ごとに自動更新。" % (v, hm(t), "、平年より%+.2fm" % dv if dv is not None else "")
+    others = "".join(f"<tr><td>{e(p)}</td><td>{round(R[(p, 'level')][-1][1] * 100):+d}cm</td></tr>" for p in ("雄琴沖", "鳥居川") if (p, "level") in R)
+    desc = "琵琶湖の今日の水位は%+dcm(%s)%s。直近14日の推移と平年との比較。30分ごとに自動更新。" % (round(v * 100), hm(t), "、平年より%+dcm" % round(dv * 100) if dv is not None else "")
     body = f"""<h1>琵琶湖の水位(今日・リアルタイム)</h1>
-<p>{e(hm(t))}の琵琶湖の水位は<b>{v:+.2f}m</b>です{("。平年(直近10年)と比べて%+.2fm、%sです" % (dv, judge(dv, sd))) if dv is not None else ""}。</p>
-<div class="card"><div>琵琶湖の水位(5か所の平均)</div><div class="big {"hi" if dv is not None and judge(dv, sd) == "平年より高め" else "lo" if dv is not None and judge(dv, sd) == "平年より低め" else ""}">{v:+.2f}m</div><div class="sub">{e(hm(t))}の値</div></div>
-<h2>直近14日の水位(日平均)</h2><table><tr><th>日付</th><th>平均</th><th>最低</th><th>最高</th></tr>{"".join(f"<tr><td>{md(k)}</td><td>{a:+.2f}m</td><td>{lo:+.2f}m</td><td>{hi:+.2f}m</td></tr>" for k, a, lo, hi in reversed(ds))}</table>
+<p>{e(hm(t))}の琵琶湖の水位は<b>{round(v * 100):+d}cm</b>です{("。平年(直近10年)と比べて%+dcm、%sです" % (round(dv * 100), judge(dv, sd))) if dv is not None else ""}。</p>
+<div class="card"><div>琵琶湖の水位(5か所の平均)</div><div class="big {"hi" if dv is not None and judge(dv, sd) == "平年より高め" else "lo" if dv is not None and judge(dv, sd) == "平年より低め" else ""}">{round(v * 100):+d}cm</div><div class="sub">{e(hm(t))}の値</div></div>
+<h2>直近14日の水位(日平均)</h2><table><tr><th>日付</th><th>平均</th><th>最低</th><th>最高</th></tr>{"".join(f"<tr><td>{md(k)}</td><td>{round(a * 100):+d}cm</td><td>{round(lo * 100):+d}cm</td><td>{round(hi * 100):+d}cm</td></tr>" for k, a, lo, hi in reversed(ds))}</table>
 <h2>ほかの観測所の今の水位</h2><table><tr><th>観測所</th><th>水位</th></tr>{others}</table>
 <h2>琵琶湖の水位について</h2><p>琵琶湖の水位は、片山・彦根・大溝・堅田・三保ヶ崎の5か所の観測所の平均で表します。0mは鳥居川観測所の基準の高さ(東京湾の平均海面から84.371m)です。マイナスは基準より低いことを表します。平年は、直近10年(2015〜2024年)の同じ時期の平均です。</p>"""
     page("suii/", "琵琶湖の水位", desc, body, t)

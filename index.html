@@ -111,7 +111,9 @@ function lclimAt(ts,bb,p){const b=bb||view.base,cb=LCLIM[b==="off"?"r10":b];if(!
 const climM=(m,p,ts,bb)=>m==="level"?lclimAt(ts,bb,p):climAt(p,ts,bb);
 const SYN=29.530588853,$=s=>document.querySelector(s);
 const MOONS=["🌑","🌒","🌓","🌔","🌕","🌖","🌗","🌘"];
-const LAB={temp:"水温(℃)",flow:"放流量(m³/s)",level:"水位(m)"};
+const LAB={temp:"水温(℃)",flow:"放流量(m³/s)",level:"水位(cm)"};
+/* 琵琶湖の水位は、データはm、表示はcm(公式の発表と同じ) */
+const lvc=v=>v==null?v:Math.round(v*100),dsp=(m,v)=>m==="level"?lvc(v):v;
 const COL=["#1f6feb","#d1242f","#1a7f37","#9a6700","#8250df","#0a7ea4"];
 const TABS=[["wx","マップ"],["now","水温・水位"],["chart","グラフ"],["cal","カレンダー"],["trip","釣行"],["nt","お知らせ"]];
 const pad=n=>String(n).padStart(2,"0");
@@ -533,11 +535,11 @@ function wx(){
 function renderTabs(){$("#tabs").innerHTML=TABS.map(([k,n])=>`<button class="${k===tab?"on":""}" data-k="${k}">${n}${k==="nt"?ntBadge():""}</button>`).join("");
  $("#tabs").querySelectorAll("button").forEach(b=>b.onclick=()=>{tab=b.dataset.k;show()})}
 function show(){try{window.goatcounter&&goatcounter.count&&goatcounter.count({path:"/tab/"+tab,title:"tab "+tab,event:true})}catch(e){}renderTabs();TABS.forEach(([k])=>$("#v-"+k).hidden=k!==tab);({now:now,cal:cal,chart:chart,wx:wx,trip:trip,nt:notice,rec:rec})[tab]()}
-const DP={level:2,flow:1,temp:1};
+const DP={level:0,flow:1,temp:1};
 function nearest(rs,t,tol){let b=null,bd=1e18;for(const r of rs){const d=Math.abs(new Date(r.time).getTime()-t);if(d<bd){bd=d;b=r}}return b&&bd<=tol?b:null}
 const dif=(a,b,m)=>a&&b?a[m]-b[m]:null;
 const wtCls=(p,L)=>{if(view.base==="off"||!L||L.temp==null)return"";const c=climM("temp",p,new Date(L.time).getTime());if(!c)return"";const d=L.temp-c.m;return Math.abs(d)<c.s*0.5?"":d>0?"th":"tl"};
-function chg(v,m){if(v==null)return"–";const dp=DP[m];if(Math.abs(v)<0.5*Math.pow(10,-dp))return"±0";return`<span class="${v>0?"up":"dn"}">${v>0?"▲":"▼"}${Math.abs(v).toFixed(dp)}</span>`}
+function chg(v,m){if(v==null)return"–";if(m==="level")v*=100;const dp=DP[m];if(Math.abs(v)<0.5*Math.pow(10,-dp))return"±0";return`<span class="${v>0?"up":"dn"}">${v>0?"▲":"▼"}${Math.abs(v).toFixed(dp)}</span>`}
 /* ===== 産卵の目安(南湖) ===== */
 const SPP=["唐橋(瀬田川)","雄琴沖"];
 function spawnCard(rs,at){at=at||new Date();const ds=at.getFullYear()+"-"+pad(at.getMonth()+1)+"-"+pad(at.getDate());
@@ -561,7 +563,7 @@ function now(){
  const by=m=>{const o={};rs.filter(r=>r[m]!=null).forEach(r=>(o[r.place]=o[r.place]||[]).push(r));return o};
  const latest=q=>q.reduce((x,r)=>r.time>x.time?r:x);
  let h=`<div class="card${bad?" bad":""}"><div style="font-size:18px"><span class="note">今日</span> <b>${moon(a)} ${shio(a)}</b> <span class="note">月齢${a.toFixed(1)}</span></div>`;
- const U={temp:"℃",flow:"m³/s",level:"m"},td=new Date(),ds=k=>{const x=new Date(td.getFullYear(),td.getMonth(),td.getDate()-k);return`${x.getFullYear()}-${pad(x.getMonth()+1)}-${pad(x.getDate())}`};
+ const U={temp:"℃",flow:"m³/s",level:"cm"},td=new Date(),ds=k=>{const x=new Date(td.getFullYear(),td.getMonth(),td.getDate()-k);return`${x.getFullYear()}-${pad(x.getMonth()+1)}-${pad(x.getDate())}`};
  const info=(m,p,q)=>{const L=latest(q),T=new Date(L.time).getTime(),d1=dif(L,nearest(q,T-24*H,2*H),m);let nm="",dir=0;
   if((m==="temp"||m==="level")&&view.base!=="off"){const c=climM(m,p,T);if(c){const x=L[m]-c.m;nm=Math.abs(x)<c.s*0.5?"並":x>0?(x>=c.s?"高め":"やや高"):(-x>=c.s?"低め":"やや低");dir=Math.abs(x)<c.s*0.5?0:x>0?1:-1}}
   const wk=[];for(let k=6;k>=0;k--)wk.push(dayAvg(rs,m,ds(k),p));return{L,d1,nm,dir,wk}};
@@ -575,10 +577,10 @@ function now(){
    const cs=[...new Set(IT.map(([p,x])=>x.dir))];let cl="";if(IT.every(([p,x])=>x.nm)){cl=cs.length===1?(cs[0]<0?"どこも平年より低め":cs[0]>0?"どこも平年より高め":"どこも平年並み"):[-1,0,1].map(d=>{const n=IT.filter(([p,x])=>x.dir===d).map(([p])=>sp(p));return n.length?`${n.join("・")}は平年${d<0?"より低め":d>0?"より高め":"並み"}`:""}).filter(Boolean).join("、")}
    f.push(`<b>水温</b> ${pr.join("、")}。${cl?cl+"。":""}`)}
   if(IL){const a=IL.wk.find(x=>x!=null),b=IL.wk[6]??IL.L.level,c=a!=null&&b!=null?Math.round((b-a)*100):null;
-   f.push(`<b>水位</b> ${IL.L.level}m。${c==null?"":Math.abs(c)<1?"1週間でほぼ変わらず":`1週間で${Math.abs(c)}cm${c>0?"上がり":"下がり"}`}${IL.nm?`、平年${IL.dir<0?"より低め":IL.dir>0?"より高め":"並み"}`:""}。`)}
+   f.push(`<b>水位</b> ${lvc(IL.L.level)}cm。${c==null?"":Math.abs(c)<1?"1週間でほぼ変わらず":`1週間で${Math.abs(c)}cm${c>0?"上がり":"下がり"}`}${IL.nm?`、平年${IL.dir<0?"より低め":IL.dir>0?"より高め":"並み"}`:""}。`)}
   if(IF){const d=IF.d1;f.push(`<b>放流量</b> ${IF.L.flow}m³/s${d==null?"":Math.abs(d)<0.5?"で前日から変化なし":`、前日より${Math.abs(Math.round(d))}${d>0?"増えています":"減っています"}`}。`)}
   if(f.length)h+=`<div class="sum">${f.join("<br>")}</div>`}
- {const tl=(m,p,x,lab,wide)=>`<div class="tile"${wide?' style="grid-column:1/-1"':""}><div class="tl1">${esc(lab||p)}</div><div class="tv"><b class="${m==="temp"?wtCls(p,x.L):""}">${m==="temp"&&jump(gT[p])?"⚠️":""}${x.L[m]}</b><span class="tu">${U[m]}</span></div><div class="tl2">${chg(x.d1,m)} ${x.nm?`<span class="${x.dir<0?"tl":x.dir>0?"th":""}">平年${x.nm}</span>`:""}</div>${spark(x.wk,100,m==="temp"?"#2b6fd6":"#6b7a88")}<div class="note" style="font-size:10px">1週間の推移</div></div>`;
+ {const tl=(m,p,x,lab,wide)=>`<div class="tile"${wide?' style="grid-column:1/-1"':""}><div class="tl1">${esc(lab||p)}</div><div class="tv"><b class="${m==="temp"?wtCls(p,x.L):""}">${m==="temp"&&jump(gT[p])?"⚠️":""}${dsp(m,x.L[m])}</b><span class="tu">${U[m]}</span></div><div class="tl2">${chg(x.d1,m)} ${x.nm?`<span class="${x.dir<0?"tl":x.dir>0?"th":""}">平年${x.nm}</span>`:""}</div>${spark(x.wk,100,m==="temp"?"#2b6fd6":"#6b7a88")}<div class="note" style="font-size:10px">1週間の推移</div></div>`;
   let t=IT.map(([p,x])=>tl("temp",p,x)).join("");if(IF)t+=tl("flow",fp,IF,"放流量("+fp+")");if(IL)t+=tl("level",lp,IL,"水位("+lp.replace("(平均)","平均")+")",IT.length%2===0?false:!IF||((IT.length+1)%2===0));
   h+=`<div class="tiles2">${t}</div>`}
  if(la)h+=`<div class="note" style="margin-top:8px">データ最終更新 ${la.replace("T"," ")}(${hr<1?"1時間以内":Math.floor(hr)+"時間前"})</div>`;
@@ -592,7 +594,7 @@ function now(){
    const d1=dif(L,nearest(q,T-24*H,2*H),m),d3=dif(L,nearest(q,T-3*H,1*H),m);
    const stale=L.src==="a"&&(Date.now()-T)/H>=(m==="flow"?30:3);/* 放流量は1日1回(朝6時)の更新 */
    let ca="";if(cl){const c=climM(m,p,T);ca=c?`<td class="n">${m==="temp"&&Math.abs(L[m]-c.m)<c.s*0.5?chg(L[m]-c.m,m).replace(/class="(up|dn)"/,'class=""'):chg(L[m]-c.m,m)}<span class="note"> ${Math.abs(L[m]-c.m)<c.s*0.5?"並":L[m]>c.m?(L[m]-c.m>=c.s?"高め":"やや高"):(c.m-L[m]>=c.s?"低め":"やや低")}</span></td>`:'<td class="n">–</td>'}
-   return`<tr><td>${esc(p)}</td><td class="n">${m==="temp"&&jump(q)?"⚠️ ":""}<b class="${m==="temp"?wtCls(p,L):""}">${L[m]}</b></td><td class="n">${chg(d1,m)}</td><td class="n">${chg(d3,m)}</td>${ca}<td class="note${stale?" warn":""}">${stale?"⚠ ":""}${L.time.slice(5).replace("T"," ")}</td></tr>`}).join("")+`</table></div>`}
+   return`<tr><td>${esc(p)}</td><td class="n">${m==="temp"&&jump(q)?"⚠️ ":""}<b class="${m==="temp"?wtCls(p,L):""}">${dsp(m,L[m])}</b></td><td class="n">${chg(d1,m)}</td><td class="n">${chg(d3,m)}</td>${ca}<td class="note${stale?" warn":""}">${stale?"⚠ ":""}${L.time.slice(5).replace("T"," ")}</td></tr>`}).join("")+`</table></div>`}
  {const jl=Object.entries(by("temp")).map(([p,q])=>[p,jump(q)]).filter(x=>x[1]);
   if(jl.length)h+=`<p class="warn">⚠️ 水温が前回の値から5℃以上変化しています: ${jl.map(([p,j])=>esc(p)+"("+j.from+"→"+j.to+")").join("、")}。センサー異常の可能性があります。</p>`}
  h+=`<p class="note">平年差は、選んだ期間の同じ時期の平均との差です(水位は地点ごとの過去データから作成。雄琴沖は琵琶湖(平均)の値を使用。全期間は1994〜2024年)。「高め/低め」は±1標準偏差を超えた場合です。水温の数字は、平年と同じくらいなら黒、高めなら<span class="th">赤</span>、低めなら<span class="tl">青</span>で表します(「並」と同じ基準)。雄琴沖は閉局前のデータと唐橋・大橋からの推定値です。</p>`;
@@ -630,7 +632,7 @@ function calDetail(d){
  <div class="lbl" style="margin-top:10px">天気</div><div class="row" style="margin:4px 0">${WXP.map(p=>`<button class="pl ${p[0]===calPl?"pri":""}" data-p="${esc(p[0])}">${esc(p[0])}</button>`).join("")}</div>
  <div>${g.code==null?'<span class="note">この日の天気データはありません</span>':`${WXE(g.code)} <b>${WXN(g.code)}</b>　雨 ${f1(g.precip)}mm　${g.dir==null?"":arrow(g.dir)+" "+dirN(g.dir)+" "}最大 ${f1(g.wmax)}m/s　気温 ${g.tmin==null?"–":Math.round(g.tmin)+"〜"+Math.round(g.tmax)+"℃"}`}</div>
  <div class="lbl" style="margin-top:10px">水温(日平均)</div><div>${tmp.length?tmp.map(x=>`<span class="chip">${x}</span>`).join(""):'<span class="note">データなし</span>'}</div>
- <div class="lbl" style="margin-top:6px">水位</div><div>水位 <b>${lv==null?"–":lv.toFixed(2)}</b> m</div>
+ <div class="lbl" style="margin-top:6px">水位</div><div>水位 <b>${lv==null?"–":lvc(lv)}</b> cm</div>
  ${tl.length?`<div class="lbl" style="margin-top:10px">この日の釣行</div>`+tl.map(x=>`<div class="trow" data-id="${x.id}">📍 ${spotLabel(x)}${fishSum(x)?"　🐟 "+fishSum(x):""}${x.catch?"　🎣 "+esc(x.catch):""} ›</div>`).join(""):""}
  <div class="row" style="margin-top:10px"><button class="pri" id="cadd">この日の釣行を記録する</button></div></div>`;
  $("#cx").onclick=()=>{calSel=null;cal()};
@@ -661,12 +663,12 @@ function chartRender(root,st,o){const P=o.P||"",Q=id=>root.querySelector("#"+P+i
   if(cy&&cm==="level")loadLvHist();
   if(cy){const k=new Date(x1).getFullYear()-cy;cmp=all().concat(cmpSrc(cm)).filter(r=>r.place===cpp&&r[cm]!=null).map(r=>{const d=new Date(tsOf(r)),y=d.getFullYear();if(y<cy-1||y>cy+1)return null;const e=new Date(d);e.setFullYear(y+k);const t=e.getTime();return t>=x0&&t<=x1?{time:r.time,ts:t,ot:tsOf(r),[cm]:r[cm]}:null}).filter(Boolean).sort((a,b)=>a.ts-b.ts);cmp=down(cmp,cm)}
   let y0=mn(ys.concat(cmp.map(r=>r[cm]))),y1=mx(ys.concat(cmp.map(r=>r[cm])));
-  if(yr[0]!==""&&!isNaN(+yr[0]))y0=+yr[0];
-  if(yr[1]!==""&&!isNaN(+yr[1]))y1=+yr[1];
+  if(yr[0]!==""&&!isNaN(+yr[0]))y0=+yr[0]/(cm==="level"?100:1);
+  if(yr[1]!==""&&!isNaN(+yr[1]))y1=+yr[1]/(cm==="level"?100:1);
   if(y0===y1&&yr[0]===""&&yr[1]===""){y0-=1;y1+=1}else if(y0>=y1)y1=y0+1;
   const X=v=>P+(x1===x0?.5:(v-x0)/(x1-x0))*(W-P-10),Y=v=>H-P-(v-y0)/(y1-y0)*(H-P-12);
   svg=`<svg viewBox="0 0 ${W} ${H}"><defs><clipPath id="${P}cp"><rect x="${P}" y="8" width="${W-P-10}" height="${H-P-8}"/></clipPath></defs>`+
-   [0,.5,1].map(f=>{const v=y0+(y1-y0)*f;return`<line x1="${P}" x2="${W-10}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--ln)"/><text x="${P-4}" y="${Y(v)+4}" font-size="11" text-anchor="end" fill="var(--sub)">${+v.toFixed(2)}</text>`}).join("")+
+   [0,.5,1].map(f=>{const v=y0+(y1-y0)*f;return`<line x1="${P}" x2="${W-10}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--ln)"/><text x="${P-4}" y="${Y(v)+4}" font-size="11" text-anchor="end" fill="var(--sub)">${cm==="level"?lvc(v):+v.toFixed(2)}</text>`}).join("")+
    `<text x="${P}" y="${H-14}" font-size="11" fill="var(--sub)">${fmt(x0)}</text><text x="${W-10}" y="${H-14}" font-size="11" text-anchor="end" fill="var(--sub)">${fmt(x1)}</text><g clip-path="url(#${P}cp)">`+(o.band?`<rect x="${X(o.band[0])}" y="8" width="${Math.max(2,X(o.band[1])-X(o.band[0]))}" height="${H-P-8}" fill="#f2c94c" opacity=".3"/><text x="${X(o.band[0])+3}" y="20" font-size="11" fill="var(--sub)">釣行日</text>`:"")+
    ((cm==="temp"||cm==="level")&&st.base!=="off"&&x1-x0<=400*864e5?places.map((p,i)=>{if(hid.includes(p)||(cm==="level"?places.findIndex(q=>!hid.includes(q))!==i:!CLIM[st.base][p]))return"";const n=100,xa=[],ma=[],sa=[];
     for(let j=0;j<=n;j++){const t=x0+(x1-x0)*j/n,c=climM(cm,p,t,st.base);xa.push(t);ma.push(c.m);sa.push(c.s)}
@@ -678,7 +680,7 @@ function chartRender(root,st,o){const P=o.P||"",Q=id=>root.querySelector("#"+P+i
   tipFn=(e,sv)=>{const r=sv.getBoundingClientRect(),vx=(e.clientX-r.left)/r.width*W,vy=(e.clientY-r.top)/r.height*H;let b=null,bd=1e18;
    for(const s of series)for(const q of s.q){const py=Y(q[cm]);if(py<8||py>H-P)continue;const dx=X(tsOf(q))-vx,dy=py-vy,d=dx*dx+dy*dy;if(d<bd){bd=d;b=[s,q]}}
    const g=sv.querySelector('[id="'+P+'tip"]');if(!b||!g)return;const[s,q]=b,px=X(tsOf(q)),py=Y(q[cm]),d=new Date(q.ot||tsOf(q)),c=s.col||COL[s.i%COL.length],
-   t1=`${d.getFullYear()}年${d.getMonth()+1}月${d.getDate()}日 ${pad(d.getHours())}:${pad(d.getMinutes())}`,t2=`${s.p}  ${+q[cm].toFixed(2)} ${LAB[cm].replace(/^.*\(/,"").replace(")","")}`,
+   t1=`${d.getFullYear()}年${d.getMonth()+1}月${d.getDate()}日 ${pad(d.getHours())}:${pad(d.getMinutes())}`,t2=`${s.p}  ${cm==="level"?lvc(q[cm]):+q[cm].toFixed(2)} ${LAB[cm].replace(/^.*\(/,"").replace(")","")}`,
    w=Math.max(t1.length*10,t2.length*10)+16,bx=px>W/2?px-w-8:px+8;
    g.innerHTML=`<line x1="${px}" x2="${px}" y1="8" y2="${H-P}" stroke="${c}" stroke-dasharray="3 3"/><circle cx="${px}" cy="${py}" r="5" fill="${c}" stroke="#fff" stroke-width="1.5"/><rect x="${bx}" y="12" width="${w}" height="38" rx="6" fill="var(--card)" stroke="var(--ln)"/><text x="${bx+8}" y="28" font-size="12" fill="var(--tx)">${t1}</text><text x="${bx+8}" y="44" font-size="12" font-weight="600" fill="${c}">${esc(t2)}</text>`};
   leg=`<p class="note">`+((cm==="temp"||cm==="level")&&st.base!=="off"&&x1-x0<=400*864e5?`点線=平年(${cm==="level"&&st.base==="all"?"全期間(1994〜2024)":BASES[st.base]})、薄い帯=±1標準偏差`:"")+(cy?`${cmp.length?`　<span style="color:#555">┅ ${cy}年の${cm==="level"?"琵琶湖の水位(5か所平均)":cpp}(同じ時期)</span>`:`　${cy}年の同じ時期の${cm==="level"&&!lvHist?"データを読み込み中…":"データがありません"}`}`:"")+`</p>`}
@@ -965,10 +967,10 @@ function trip(){
   const pls=tripPlaces(t);if(!pls.includes(tripPl))tripPl=pls[0];
   const rs=all();let rows="";
   for(let d=dstr(t.date,-5),g0=0;d<=dstr(e0,2)&&g0<130;d=dstr(d,1),g0++){const on=d>=t.date&&d<=e0,g=dayAgg(tripPl,d),lv=dayAvg(rs,"level",d,"琵琶湖(平均)")??dayAvg(rs,"level",d,"雄琴沖"),fl=dayAvg(rs,"flow",d);
-   rows+=`<tr class="${on?"hl":""}"><td>${md(d)}${on?" 釣行":""}</td><td>${tideOf(d)}</td><td>${g.code==null?"–":WXE(g.code)+" "+WXN(g.code)}</td><td class="n">${g.precip==null?"–":f1(g.precip)+"mm"}</td><td>${g.dir==null?"–":arrow(g.dir)+" "+dirN(g.dir)}</td><td class="n">${f1(g.wmax)}</td><td class="n">${g.tmin==null?"–":Math.round(g.tmin)+"〜"+Math.round(g.tmax)+"℃"}</td><td class="n">${lv==null?"–":lv.toFixed(2)}</td><td class="n">${fl==null?"–":fl.toFixed(0)}</td></tr>`}
+   rows+=`<tr class="${on?"hl":""}"><td>${md(d)}${on?" 釣行":""}</td><td>${tideOf(d)}</td><td>${g.code==null?"–":WXE(g.code)+" "+WXN(g.code)}</td><td class="n">${g.precip==null?"–":f1(g.precip)+"mm"}</td><td>${g.dir==null?"–":arrow(g.dir)+" "+dirN(g.dir)}</td><td class="n">${f1(g.wmax)}</td><td class="n">${g.tmin==null?"–":Math.round(g.tmin)+"〜"+Math.round(g.tmax)+"℃"}</td><td class="n">${lv==null?"–":lvc(lv)}</td><td class="n">${fl==null?"–":fl.toFixed(0)}</td></tr>`}
   el.innerHTML=head+`<div class="card scroll"><b>天気(5日前〜釣行後2日)</b><div class="row" style="margin:6px 0">${pls.map(p=>`<button class="pl ${p===tripPl?"pri":""}" data-p="${esc(p)}">${esc(p)}</button>`).join("")}</div>
   <table><tr><th>日付</th><th>潮</th><th>天気</th><th class="n">雨量</th><th>風向</th><th class="n">最大風速</th><th class="n">気温</th><th class="n">水位</th><th class="n">放流量</th></tr>${rows}</table>
-  <p class="note">雨量は1日の合計(mm)、風速はm/s、水位は琵琶湖の1日の平均(m)、放流量は瀬田川洗堰の値(m³/s。琵琶湖河川事務所が毎朝6時ごろ更新)です。データがない日は「–」です。${wxD||Object.keys(wxHr).length?"":" 天気を読み込み中…"}</p></div>
+  <p class="note">雨量は1日の合計(mm)、風速はm/s、水位は琵琶湖の1日の平均(cm)、放流量は瀬田川洗堰の値(m³/s。琵琶湖河川事務所が毎朝6時ごろ更新)です。データがない日は「–」です。${wxD||Object.keys(wxHr).length?"":" 天気を読み込み中…"}</p></div>
   <div id="tchart"></div>`;
   bind();
   el.querySelectorAll("button[data-p]").forEach(b=>b.onclick=()=>{tripPl=b.dataset.p;trip()});

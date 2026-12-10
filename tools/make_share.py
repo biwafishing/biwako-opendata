@@ -110,7 +110,7 @@ def main():
     if temps:
         parts.append("水温 " + " ".join("%s%.1f℃" % (l, t[1]) for l, t, _p in temps))
     if lv:
-        parts.append("水位 %+.2fm" % lv[1] + ("(平年比%+.2f)" % lvd if lvd is not None else ""))
+        parts.append("水位 %+dcm" % round(lv[1] * 100) + ("(平年比%+dcm)" % round(lvd * 100) if lvd is not None else ""))
     if fl_:
         parts.append("瀬田川洗堰の放流量 %.0fm³/s" % fl_[1])
     title = "琵琶湖観測データ %s %s現在" % (md, hhmm)
@@ -204,10 +204,10 @@ def main():
     y += 14
     if lv:
         g.text((x0, y + 8), "水位", font=font(30, False), fill="#7a4a2a")
-        g.text((x0 + 120, y - 2), "%+.2f" % lv[1], font=font(48), fill="#1e40af")
+        g.text((x0 + 120, y - 2), "%+d" % round(lv[1] * 100), font=font(48), fill="#1e40af")
         if lvd is not None:
-            tx = "平年比%+.2f" % lvd
-            g.text((x0 + 120 + g.textlength("%+.2f" % lv[1], font=font(48)) + 10, y + 12), "m", font=font(28), fill="#1e40af")
+            tx = "平年比%+dcm" % round(lvd * 100)
+            g.text((x0 + 120 + g.textlength("%+d" % round(lv[1] * 100), font=font(48)) + 10, y + 12), "cm", font=font(28), fill="#1e40af")
             g.text((W - 60 - g.textlength(tx, font=font(24)), y + 16), tx, font=font(24), fill="#d1242f" if lvd > 0.05 else "#1f6feb" if lvd < -0.05 else "#555")
         y += 62
     if fl_:
