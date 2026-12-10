@@ -113,7 +113,7 @@ const SYN=29.530588853,$=s=>document.querySelector(s);
 const MOONS=["🌑","🌒","🌓","🌔","🌕","🌖","🌗","🌘"];
 const LAB={temp:"水温(℃)",flow:"放流量(m³/s)",level:"水位(m)"};
 const COL=["#1f6feb","#d1242f","#1a7f37","#9a6700","#8250df","#0a7ea4"];
-const TABS=[["wx","マップ"],["now","現在"],["chart","グラフ"],["cal","カレンダー"],["trip","釣行"],["nt","お知らせ"]];
+const TABS=[["wx","マップ"],["now","水温・水位"],["chart","グラフ"],["cal","カレンダー"],["trip","釣行"],["nt","お知らせ"]];
 const pad=n=>String(n).padStart(2,"0");
 const num=v=>v===""||v==null||isNaN(Number(v))?null:Number(v);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
