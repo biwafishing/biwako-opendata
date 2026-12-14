@@ -605,6 +605,21 @@ def main():
         if q and (q["time"], "瀬田川洗堰", "flow") not in seen:
             rows.append({"time": q["time"], "place": "瀬田川洗堰", "level": "", "flow": q["flow"], "temp": ""})
             seen.add((q["time"], "瀬田川洗堰", "flow"))
+        elif q:
+            # 日中に放流量が変わったとき(XMLが更新されていれば)、その時刻の値として残す
+            last = None
+            with OUT.open(encoding="utf-8") as f:
+                for r in csv.DictReader(f):
+                    if r["place"] == "瀬田川洗堰" and r["flow"] and r["time"][:10] == q["time"][:10]:
+                        last = float(r["flow"])
+            for r in rows:
+                if r["place"] == "瀬田川洗堰":
+                    last = float(r["flow"])
+            if last is not None and abs(last - q["flow"]) >= 0.5:
+                nowj = datetime.now(timezone(timedelta(hours=9)))
+                t = nowj.strftime("%Y-%m-%dT%H:") + "%02d" % (nowj.minute // 10 * 10)
+                rows.append({"time": t, "place": "瀬田川洗堰", "level": "", "flow": q["flow"], "temp": ""})
+                print("放流量の変更を記録:", t, q["flow"])
     except Exception as e:
         print(f"放流量の取得失敗: {e}", file=sys.stderr)
 
